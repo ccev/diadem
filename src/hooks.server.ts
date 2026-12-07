@@ -1,4 +1,4 @@
-import { redirect, type Handle, type ServerInit } from "@sveltejs/kit";
+import type { Handle, ServerInit } from "@sveltejs/kit";
 
 import { getUserByDiscordId } from "@/lib/server/auth/auth";
 import {
@@ -21,26 +21,13 @@ import { getServerLogger } from "@/lib/server/logging";
 import { getClientConfig } from "@/lib/services/config/config.server";
 import { setConfig } from "@/lib/services/config/config";
 import { addSeoMetadata, sitemapPath } from "@/lib/server/seo";
-import {
-	getLegacyShareRedirect,
-	resolveDefaultLocale,
-	splitLocalePath
-} from "@/lib/utils/localePaths";
+import { resolveDefaultLocale, splitLocalePath } from "@/lib/utils/localePaths";
 
 process.title = "Diadem";
 
 function isSeoRoute(routeId: string | null) {
 	return routeId?.startsWith("/(main)/") || routeId?.startsWith("/(share)/");
 }
-
-const handleLegacyShareLinks: Handle = ({ event, resolve }) => {
-	if (isSeoRoute(event.route.id) && !event.isRemoteRequest) {
-		const defaultLocale = resolveDefaultLocale(getClientConfig().general.defaultLocale);
-		const target = getLegacyShareRedirect(event.url, defaultLocale);
-		if (target) redirect(308, target.href);
-	}
-	return resolve(event);
-};
 
 const handleLocale: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) => {
@@ -190,4 +177,4 @@ export const init: ServerInit = async () => {
 	await initDiadem();
 };
 
-export const handle: Handle = sequence(handleLegacyShareLinks, handleAuth, handleLocale);
+export const handle: Handle = sequence(handleAuth, handleLocale);

@@ -39,22 +39,7 @@ export function getShareUrl(path: string): string {
 	const url = new URL(path, getRootOrigin());
 	const defaultLocale = resolveDefaultLocale(getConfig()?.general?.defaultLocale);
 	url.pathname = localizePath(url.pathname, getLocale(), defaultLocale);
-	url.searchParams.delete("lang");
 	return url.href;
-}
-
-export function getLegacyShareRedirect(url: URL, defaultLocale: Locale): URL | undefined {
-	const lang = url.searchParams.get("lang");
-	if (lang === null) return;
-
-	const { locale: urlLocale } = splitLocalePath(url.pathname);
-	const legacyLocale = isLocale(lang) ? lang : defaultLocale;
-	const locale = urlLocale ?? legacyLocale;
-
-	const target = new URL(url);
-	target.pathname = localizePath(url.pathname, locale, defaultLocale);
-	target.searchParams.delete("lang");
-	return target;
 }
 
 export function getSeoOrigin(configuredUrl: string | undefined, requestOrigin: string): string {
