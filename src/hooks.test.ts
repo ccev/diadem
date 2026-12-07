@@ -5,6 +5,7 @@ it.each([
 	["/de", "/"],
 	["/de/", "/"],
 	["/de/map?lat=50&lon=8#point", "/map"],
+	["/en/map", "/map"],
 	["/pl/coverage", "/coverage"],
 	["/de/wayfarer", "/wayfarer"],
 	["/de/gym/123/thumbnail.png", "/gym/123/thumbnail.png"],
@@ -20,7 +21,6 @@ it.each([
 
 it.each([
 	"/map",
-	"/en/map",
 	"/xx/map",
 	"/details/map",
 	"/de/api/config",

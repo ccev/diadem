@@ -1,4 +1,4 @@
-import { baseLocale, locales } from "@/lib/paraglide/runtime";
+import { locales } from "@/lib/paraglide/runtime";
 import type { ClientConfig } from "@/lib/services/config/configTypes";
 import { localizePath } from "@/lib/utils/localePaths";
 import { beforeEach, expect, it, vi } from "vitest";
@@ -6,7 +6,10 @@ import { GET as getRobots } from "../robots.txt/+server";
 import { GET as getSitemap } from "./+server";
 
 const config = vi.hoisted(() => ({
-	general: {} as Pick<ClientConfig["general"], "allowCrawlers" | "disallowedPaths" | "url">
+	general: {} as Pick<
+		ClientConfig["general"],
+		"allowCrawlers" | "defaultLocale" | "disallowedPaths" | "url"
+	>
 }));
 vi.mock("@/lib/services/config/config.server", () => ({ getClientConfig: () => config }));
 
@@ -21,33 +24,35 @@ const robots = () =>
 	>[0]);
 
 beforeEach(() => {
-	config.general = { allowCrawlers: true, url: origin };
+	config.general = { allowCrawlers: true, defaultLocale: "en", url: origin };
 });
 
-it("lists canonical language variants of stable public pages and links each group reciprocally", async () => {
-	const response = await sitemap();
-	expect(response.status).toBe(200);
-	expect(response.headers.get("Content-Type")).toContain("application/xml");
-	const xml = await response.text();
-	const entries = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
-	expect(entries).toHaveLength(2 * locales.length);
-	for (const path of ["/", "/wayfarer"]) {
-		const variants = locales.map((locale) => ({
-			locale,
-			url: origin + localizePath(path, locale)
-		}));
-		for (const { url } of variants) {
-			const entry = entries.find((entry) => entry.includes(`<loc>${url}</loc>`));
-			for (const variant of variants) {
-				expect(entry).toContain(`hreflang="${variant.locale}" href="${variant.url}"`);
+it.each(["en", "de"] as const)(
+	"lists reciprocal language variants with %s as the default",
+	async (defaultLocale) => {
+		config.general.defaultLocale = defaultLocale;
+		const response = await sitemap();
+		expect(response.status).toBe(200);
+		expect(response.headers.get("Content-Type")).toContain("application/xml");
+		const xml = await response.text();
+		const entries = xml.match(/<url>[\s\S]*?<\/url>/g) ?? [];
+		expect(entries).toHaveLength(2 * locales.length);
+		for (const path of ["/", "/wayfarer"]) {
+			const variants = locales.map((locale) => ({
+				locale,
+				url: origin + localizePath(path, locale, defaultLocale)
+			}));
+			for (const { url } of variants) {
+				const entry = entries.find((entry) => entry.includes(`<loc>${url}</loc>`));
+				for (const variant of variants) {
+					expect(entry).toContain(`hreflang="${variant.locale}" href="${variant.url}"`);
+				}
+				expect(entry).toContain(`hreflang="x-default" href="${origin + path}"`);
 			}
-			expect(entry).toContain(
-				`hreflang="x-default" href="${origin + localizePath(path, baseLocale)}"`
-			);
 		}
+		expect(await (await robots()).text()).toContain(`Sitemap: ${origin}/sitemap.xml`);
 	}
-	expect(await (await robots()).text()).toContain(`Sitemap: ${origin}/sitemap.xml`);
-});
+);
 
 it("omits blocked locales from both entries and alternate links", async () => {
 	config.general.disallowedPaths = ["/de/wayfarer", "/pl$"];

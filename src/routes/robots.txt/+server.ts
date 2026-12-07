@@ -1,7 +1,7 @@
 import { getSitemapPages, sitemapPath } from "@/lib/server/sitemap";
 import { getClientConfig } from "@/lib/services/config/config.server";
 import { getDisallowedPaths } from "@/lib/utils/disallowedPaths";
-import { getSeoOrigin } from "@/lib/utils/localePaths";
+import { getSeoOrigin, resolveDefaultLocale } from "@/lib/utils/localePaths";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = ({ url }) => {
@@ -10,9 +10,10 @@ export const GET: RequestHandler = ({ url }) => {
 	let options: string[];
 
 	if (general.allowCrawlers) {
+		const defaultLocale = resolveDefaultLocale(general.defaultLocale);
 		const disallowedPaths = getDisallowedPaths(general.disallowedPaths);
 		options = ["User-agent: *", ...disallowedPaths.map((path) => `Disallow: ${path}`)];
-		if (getSitemapPages(disallowedPaths).length) {
+		if (getSitemapPages(disallowedPaths, defaultLocale).length) {
 			const sitemapUrl = new URL(sitemapPath, getSeoOrigin(general.url, url.origin));
 			options.push("", `Sitemap: ${sitemapUrl.href}`);
 		}

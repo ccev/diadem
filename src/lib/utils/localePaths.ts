@@ -1,7 +1,10 @@
-import { baseLocale, isLocale, locales, type Locale } from "@/lib/paraglide/runtime";
+import { baseLocale, isLocale, type Locale } from "@/lib/paraglide/runtime";
 
-export const seoLocales = locales.filter((locale) => locale !== baseLocale);
 export const localizedPagePaths = ["/", "/map", "/coverage", "/wayfarer"] as const;
+
+export function resolveDefaultLocale(configuredLocale: unknown): Locale {
+	return isLocale(configuredLocale) ? configuredLocale : baseLocale;
+}
 
 export function splitLocalePath(pathname: string): { path: string; locale?: Locale } {
 	const prefix = /^\/([^/]+)/.exec(pathname)?.[1];
@@ -9,7 +12,7 @@ export function splitLocalePath(pathname: string): { path: string; locale?: Loca
 	// SvelteKit matches decoded segments, while URL.pathname keeps their original encoding.
 	try {
 		const locale = decodeURIComponent(prefix);
-		if (isLocale(locale) && locale !== baseLocale) {
+		if (isLocale(locale)) {
 			return { path: pathname.slice(prefix.length + 1) || "/", locale };
 		}
 	} catch {
@@ -22,18 +25,22 @@ export function stripSeoLocale(pathname: string): string {
 	return splitLocalePath(pathname).path;
 }
 
-export function localizePath(pathname: string, locale: Locale): string {
+export function localizePath(pathname: string, locale: Locale, defaultLocale: Locale): string {
 	const path = stripSeoLocale(pathname);
-	if (locale === baseLocale) return path;
+	if (locale === defaultLocale) return path;
 	return `/${locale}${path === "/" ? "" : path}`;
 }
 
-export function getLegacyShareRedirect(url: URL): URL | undefined {
+export function getLegacyShareRedirect(url: URL, defaultLocale: Locale): URL | undefined {
 	const lang = url.searchParams.get("lang");
 	if (lang === null) return;
 	const target = new URL(url);
 	const { locale } = splitLocalePath(url.pathname);
-	target.pathname = localizePath(url.pathname, locale ?? (isLocale(lang) ? lang : baseLocale));
+	target.pathname = localizePath(
+		url.pathname,
+		locale ?? (isLocale(lang) ? lang : defaultLocale),
+		defaultLocale
+	);
 	target.searchParams.delete("lang");
 	return target;
 }

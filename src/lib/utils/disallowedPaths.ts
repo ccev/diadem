@@ -1,4 +1,5 @@
-import { seoLocales, splitLocalePath } from "@/lib/utils/localePaths";
+import { locales } from "@/lib/paraglide/runtime";
+import { splitLocalePath } from "@/lib/utils/localePaths";
 
 export function getDisallowedPaths(configuredPaths: readonly string[] = []): string[] {
 	const rules = [...configuredPaths, "/map", "/login", "/logout", "/coverage", "/filter"];
@@ -8,7 +9,7 @@ export function getDisallowedPaths(configuredPaths: readonly string[] = []): str
 				.filter((rule) => rule.startsWith("/"))
 				.flatMap((rule) => {
 					if (rule === "/" || splitLocalePath(rule.replace(/\$$/, "")).locale) return [rule];
-					return [rule, ...seoLocales.map((locale) => `/${locale}${rule === "/$" ? "$" : rule}`)];
+					return [rule, ...locales.map((locale) => `/${locale}${rule === "/$" ? "$" : rule}`)];
 				})
 		)
 	);

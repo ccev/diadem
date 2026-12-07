@@ -13,7 +13,7 @@ import { getEveryonePerms, updatePermissions } from "@/lib/server/auth/permissio
 import type { User } from "@/lib/server/db/internal/schema";
 import { PERMISSION_UPDATE_INTERVAL } from "@/lib/constants";
 import type { Perms } from "@/lib/utils/features";
-import { baseLocale, getServerAsyncLocalStorage, locales } from "@/lib/paraglide/runtime";
+import { getServerAsyncLocalStorage, locales } from "@/lib/paraglide/runtime";
 import { paraglideMiddleware } from "@/lib/paraglide/server";
 import { sequence } from "@sveltejs/kit/hooks";
 import { setServerLoggerFactory } from "@/lib/utils/logger";
@@ -25,6 +25,7 @@ import {
 	getLegacyShareRedirect,
 	getSeoOrigin,
 	localizePath,
+	resolveDefaultLocale,
 	splitLocalePath
 } from "@/lib/utils/localePaths";
 
@@ -36,7 +37,8 @@ function isSeoRoute(routeId: string | null) {
 
 const handleLegacyShareLinks: Handle = ({ event, resolve }) => {
 	if (isSeoRoute(event.route.id) && !event.isRemoteRequest) {
-		const target = getLegacyShareRedirect(event.url);
+		const defaultLocale = resolveDefaultLocale(getClientConfig().general.defaultLocale);
+		const target = getLegacyShareRedirect(event.url, defaultLocale);
 		if (target) redirect(308, target.href);
 	}
 	return resolve(event);
@@ -45,18 +47,18 @@ const handleLegacyShareLinks: Handle = ({ event, resolve }) => {
 const handleLocale: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) => {
 		const seoLocale = isSeoRoute(event.route.id)
-			? (splitLocalePath(event.url.pathname).locale ?? baseLocale)
+			? (splitLocalePath(event.url.pathname).locale ??
+				resolveDefaultLocale(getClientConfig().general.defaultLocale))
 			: undefined;
 		const render = () =>
 			resolve(event, {
 				transformPageChunk: ({ html }) => html.replace("%lang%", seoLocale ?? locale)
 			});
 
-		// Only the server-rendered share pages and thumbnails translate content using the URL.
-		// Use a nested request context, never set the UI preference or mutate the parent store.
+		// Public pages and thumbnails use their URL's locale in server-rendered content.
 		const storage = getServerAsyncLocalStorage();
 		const context = storage?.getStore();
-		if (seoLocale && storage && context && event.route.id?.startsWith("/(share)/")) {
+		if (seoLocale && storage && context) {
 			return storage.run({ ...context, locale: seoLocale }, render);
 		}
 		return render();
@@ -186,10 +188,13 @@ const handleSeo: Handle = async ({ event, resolve }) => {
 		transformPageChunk: ({ html }) => {
 			if (!html.includes("</head>")) return html;
 			const general = getClientConfig().general;
+			const defaultLocale = resolveDefaultLocale(general.defaultLocale);
 			const isPublicPage = isSeoRoute(event.route.id);
 			const pathname = event.url.pathname;
 			const { path, locale: seoLocale } = splitLocalePath(pathname);
-			const canonicalPath = isPublicPage ? localizePath(path, seoLocale ?? baseLocale) : pathname;
+			const canonicalPath = isPublicPage
+				? localizePath(path, seoLocale ?? defaultLocale, defaultLocale)
+				: pathname;
 			const disallowedPaths = getDisallowedPaths(general.disallowedPaths);
 			const isNonindexPath =
 				isDisallowedPath(canonicalPath, disallowedPaths) ||
@@ -228,11 +233,11 @@ const handleSeo: Handle = async ({ event, resolve }) => {
 
 				if (general.allowCrawlers && !isNonindexPath) {
 					for (const locale of locales) {
-						const alternatePath = localizePath(path, locale);
+						const alternatePath = localizePath(path, locale, defaultLocale);
 						if (isDisallowedPath(alternatePath, disallowedPaths)) continue;
 						const href = escapeHtml(new URL(alternatePath, origin).href);
 						metaTags.push(`<link rel="alternate" hreflang="${locale}" href="${href}">`);
-						if (locale === baseLocale) {
+						if (locale === defaultLocale) {
 							metaTags.push(`<link rel="alternate" hreflang="x-default" href="${href}">`);
 						}
 					}

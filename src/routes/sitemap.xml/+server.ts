@@ -1,15 +1,15 @@
-import { baseLocale } from "@/lib/paraglide/runtime";
 import { getSitemapPages } from "@/lib/server/sitemap";
 import { getClientConfig } from "@/lib/services/config/config.server";
 import { getDisallowedPaths } from "@/lib/utils/disallowedPaths";
-import { getSeoOrigin } from "@/lib/utils/localePaths";
+import { getSeoOrigin, resolveDefaultLocale } from "@/lib/utils/localePaths";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = ({ url }) => {
 	const { general } = getClientConfig();
 	if (!general.allowCrawlers) return new Response(null, { status: 404 });
 
-	const pages = getSitemapPages(getDisallowedPaths(general.disallowedPaths));
+	const defaultLocale = resolveDefaultLocale(general.defaultLocale);
+	const pages = getSitemapPages(getDisallowedPaths(general.disallowedPaths), defaultLocale);
 	if (!pages.length) return new Response(null, { status: 404 });
 
 	const origin = getSeoOrigin(general.url, url.origin);
@@ -18,7 +18,7 @@ export const GET: RequestHandler = ({ url }) => {
 			locale,
 			href: new URL(path, origin).href.replaceAll("&", "&amp;").replaceAll('"', "&quot;")
 		}));
-		const defaultHref = variants.find(({ locale }) => locale === baseLocale)?.href;
+		const defaultHref = variants.find(({ locale }) => locale === defaultLocale)?.href;
 		const alternates = variants.map(
 			({ locale, href }) => `    <xhtml:link rel="alternate" hreflang="${locale}" href="${href}" />`
 		);
