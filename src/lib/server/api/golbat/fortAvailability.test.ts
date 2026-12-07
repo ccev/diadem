@@ -46,14 +46,12 @@ describe("Golbat fort API detection", () => {
 
 		const api = await import("./fortAvailability");
 		await api.startFortApiDetection();
-		expect(golbat.fetchGolbatStatus).toHaveBeenCalledTimes(1);
 		await vi.advanceTimersByTimeAsync(api.FORT_API_REFRESH_SECONDS * 1000);
-		expect(golbat.fetchGolbatStatus).toHaveBeenCalledTimes(2);
 		await api.refreshFortAvailability();
 
 		expect(api.isFortApiEnabled()).toBe(false);
 		expect(api.getCachedFortAvailability()).toBeUndefined();
-		expect(golbat.fetchGolbatStatus).toHaveBeenCalledTimes(3);
+		expect(golbat.fetchGolbatStatus).not.toHaveBeenCalled();
 		expect(golbat.fetchFortAvailability).not.toHaveBeenCalled();
 	});
 

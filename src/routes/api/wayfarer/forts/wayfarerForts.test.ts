@@ -8,12 +8,6 @@ import { POST } from "./+server";
 
 vi.mock("@/lib/server/auth/checkIfAuthed", () => ({ hasFeatureAnywhereServer: () => true }));
 vi.mock("@/lib/server/db/external/internalQuery", () => ({ query: vi.fn() }));
-vi.mock("@/lib/server/queryMapObjects/MapObjectQuery", () => ({
-	withFortImageColumn: async (table: string, fields: string[]) => [
-		...fields,
-		`${table}.images AS raw_images`
-	]
-}));
 
 const cellId = s2.cellid.parent(s2.cellid.fromLatLng(s2.LatLng.fromDegrees(52, 13)), 14);
 const neighborId = s2.cellid.next(cellId);
@@ -67,6 +61,10 @@ it("returns cell totals and the five highest-ranked candidates per cell at low z
 	} as unknown as Parameters<typeof POST>[0]);
 	const data: WayfarerFortsResponse = await result.json();
 
+	expect(query).toHaveBeenCalledExactlyOnceWith(
+		expect.stringContaining("pokestop.images AS raw_images"),
+		expect.any(Array)
+	);
 	expect(data.pokestopCounts).toEqual({ [cellKey]: 7, [neighborKey]: 1 });
 	expect(data.gymCounts).toEqual({ [cellKey]: 1 });
 	expect(data.forts).toEqual([]);

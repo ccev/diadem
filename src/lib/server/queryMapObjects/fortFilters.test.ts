@@ -31,7 +31,7 @@ vi.mock("@/lib/services/masterfile", () => ({
 vi.mock("@/lib/utils/currentTimestamp", () => ({ currentTimestamp: () => 100 }));
 vi.mock("@/lib/server/api/rateLimit", () => ({ requestLimits: { pokestop: 100 } }));
 vi.mock("@/lib/server/db/external/internalQuery", () => ({
-	query: vi.fn().mockResolvedValue([{ table_name: "gym" }]),
+	query: vi.fn(),
 	queryJoined: vi.fn().mockResolvedValue([])
 }));
 vi.mock("$lib/features/masterStats.svelte", () => ({}));
@@ -101,14 +101,14 @@ describe("restricted pokestop SQL", () => {
 
 			expect(sql).toContain("SELECT DISTINCT pokestop.id AS id");
 			expect(sql).toContain("LIMIT 26");
-			expect(sql).not.toContain("pokestop.images");
+			expect(sql).toContain("pokestop.images AS raw_images");
 			expect(sql.split(whereSql)).toHaveLength(3);
 			expect(values).toEqual([...spatialValues, ...spatialValues]);
 		}
 	);
 });
 
-it("selects and decodes the gym gallery when its SQL column is available", async () => {
+it("selects and decodes the gym gallery directly from SQL", async () => {
 	const images = [
 		{
 			image_id: "gym-photo",
@@ -119,19 +119,15 @@ it("selects and decodes the gym gallery when its SQL column is available", async
 		}
 	];
 	const row = { id: "gym", lat: 1, lon: 2, raw_images: JSON.stringify(images) };
-	const sql = vi.mocked(query);
-	await sql.withImplementation(
-		async (statement) =>
-			statement.includes("information_schema.COLUMNS") ? [{ table_name: "gym" }] : [row],
-		async () => {
-			const gym = await new GymQuery().getSingle(row.id);
-			expect(sql).toHaveBeenLastCalledWith(expect.stringContaining("gym.images AS raw_images"), [
-				row.id
-			]);
-			expect(gym?.images).toEqual(images);
-			expect(gym).not.toHaveProperty("raw_images");
-		}
+	vi.mocked(query).mockResolvedValueOnce([row]);
+	const gym = await new GymQuery().getSingle(row.id);
+
+	expect(query).toHaveBeenCalledExactlyOnceWith(
+		expect.stringContaining("gym.images AS raw_images"),
+		[row.id]
 	);
+	expect(gym?.images).toEqual(images);
+	expect(gym).not.toHaveProperty("raw_images");
 });
 
 class TestStationQuery extends StationQuery {

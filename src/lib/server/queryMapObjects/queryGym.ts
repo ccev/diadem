@@ -3,7 +3,7 @@ import type { FilterGym } from "@/lib/features/filters/filters";
 import { MapObjectType, type MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import { requestLimits } from "@/lib/server/api/rateLimit";
 import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
-import { DbMapObjectQuery, withFortImageColumn } from "@/lib/server/queryMapObjects/MapObjectQuery";
+import { DbMapObjectQuery } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
 import type { GymData } from "@/lib/types/mapObjectData/gym";
 import { Features } from "@/lib/utils/features";
@@ -19,6 +19,7 @@ export class GymQuery extends DbMapObjectQuery<GymData, FilterGym> {
 		"lon",
 		"name",
 		"url",
+		"gym.images AS raw_images",
 		"description",
 		"sponsor_id",
 		"partner_id",
@@ -50,10 +51,6 @@ export class GymQuery extends DbMapObjectQuery<GymData, FilterGym> {
 	protected readonly idColumn = "gym.id";
 
 	protected readonly extraWhere = ["deleted = 0"];
-
-	protected getSelectFields() {
-		return withFortImageColumn(this.table, this.fields);
-	}
 
 	protected getFilterWhere(filter: FilterGym | undefined): { sql: string; values: unknown[] } {
 		if (filter && !filter.gymPlain.enabled && filter.raid.enabled) {

@@ -10,7 +10,6 @@ import { respond } from "@/lib/server/api/respond";
 import { hasFeatureAnywhereServer } from "@/lib/server/auth/checkIfAuthed";
 import { query } from "@/lib/server/db/external/internalQuery";
 import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
-import { withFortImageColumn } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import { checkFeatureInBounds } from "@/lib/services/user/checkPerm";
 import { Features } from "@/lib/utils/features";
 import { getLogger } from "@/lib/utils/logger";
@@ -27,7 +26,6 @@ const FORT_TABLES = [
 	{ table: "gym", type: "g" }
 ] as const;
 const COUNT_FIELDS = ["lat", "lon"];
-const MISSING_IMAGE_COLUMN = "NULL AS raw_images";
 const FORT_FIELDS = [
 	"id",
 	"lat",
@@ -45,7 +43,7 @@ const FORT_FIELDS = [
 // Candidate requests only need gyms for the counts. Match the Pokéstop column order for the UNION.
 const GYM_COUNT_FIELDS = [
 	...FORT_FIELDS.map((field) => (COUNT_FIELDS.includes(field) ? field : `NULL AS ${field}`)),
-	MISSING_IMAGE_COLUMN
+	"NULL AS raw_images"
 ];
 
 export async function POST({ request, locals }) {
@@ -106,23 +104,20 @@ export async function POST({ request, locals }) {
 
 	try {
 		const spatial = buildSpatialFilter(permitted.polygon ?? null, permitted.bounds);
-		const selects = await Promise.all(
-			FORT_TABLES.map(async ({ table, type }) => {
-				let fields = COUNT_FIELDS;
-				if (nextGymsOnly && table === "gym") {
-					fields = GYM_COUNT_FIELDS;
-				} else if (!countsOnly) {
-					// Keep both sides of the UNION aligned if only one table has photos.
-					fields = await withFortImageColumn(table, FORT_FIELDS, MISSING_IMAGE_COLUMN);
-				}
+		const selects = FORT_TABLES.map(({ table, type }) => {
+			let fields = COUNT_FIELDS;
+			if (nextGymsOnly && table === "gym") {
+				fields = GYM_COUNT_FIELDS;
+			} else if (!countsOnly) {
+				fields = [...FORT_FIELDS, `${table}.images AS raw_images`];
+			}
 
-				return `(
-					SELECT '${type}' AS type, ${fields.join(", ")}
-					FROM ${table}
-					WHERE ${spatial.sql} AND deleted = 0
-				)`;
-			})
-		);
+			return `(
+				SELECT '${type}' AS type, ${fields.join(", ")}
+				FROM ${table}
+				WHERE ${spatial.sql} AND deleted = 0
+			)`;
+		});
 		const sql = selects.join(" UNION ALL ");
 		const values = FORT_TABLES.flatMap(() => spatial.values);
 		const result = await query<(FortData & { raw_images?: string | null })[]>(sql, values);

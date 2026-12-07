@@ -61,7 +61,6 @@ export type FortScanBody = {
 export type GolbatStatus = {
 	features: { fort_in_memory: boolean };
 	limits: { max_fort_results: number };
-	filters?: { updated_after?: boolean };
 };
 
 export type FortAvailability = {

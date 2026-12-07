@@ -8,7 +8,7 @@ import { MapObjectType, type MinMapObject } from "@/lib/mapObjects/mapObjectType
 import { requestLimits } from "@/lib/server/api/rateLimit";
 import { queryJoined } from "@/lib/server/db/external/internalQuery";
 import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
-import { DbMapObjectQuery, withFortImageColumn } from "@/lib/server/queryMapObjects/MapObjectQuery";
+import { DbMapObjectQuery } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
 import type { ContestRankings, Incident, PokestopData } from "@/lib/types/mapObjectData/pokestop";
 import { currentTimestamp } from "@/lib/utils/currentTimestamp";
@@ -38,6 +38,7 @@ const FIELDS_POKESTOP = [
 	"pokestop.lon",
 	"pokestop.name",
 	"pokestop.url",
+	"pokestop.images AS raw_images",
 	"pokestop.description",
 	"pokestop.sponsor_id",
 	"pokestop.partner_id",
@@ -91,15 +92,10 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 	protected readonly joins = "LEFT JOIN incident ON incident.pokestop_id = pokestop.id";
 	protected readonly extraWhere = ["deleted = 0"];
 
-	protected getSelectFields() {
-		return withFortImageColumn(this.table, this.fields);
-	}
-
 	protected buildLimitedQuery(
 		whereSql: string,
 		values: unknown[],
-		actualLimit: number,
-		fields: string[]
+		actualLimit: number
 	): { sql: string; values: unknown[] } {
 		// Limit distinct stops before rejoining incidents so child rows do not consume the object limit.
 		const sql = `
@@ -108,7 +104,7 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 				FROM ${this.table} ${this.joins}${whereSql}
 				LIMIT ${actualLimit + 1}
 			)
-			SELECT ${fields.join(",")}
+			SELECT ${this.fields.join(",")}
 			FROM limited_ids
 			JOIN ${this.table} ON ${this.idColumn} = limited_ids.id
 			${this.joins}${whereSql}
