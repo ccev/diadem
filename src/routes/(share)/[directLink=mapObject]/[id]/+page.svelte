@@ -1,8 +1,10 @@
 <script lang="ts">
 	import { browser } from "$app/environment";
+	import { page } from "$app/state";
 	import type { PageProps } from "./$types";
 	import RedirectFlash from "@/components/ui/RedirectFlash.svelte";
 	import { getConfig } from "@/lib/services/config/config";
+	import { getSeoOrigin } from "@/lib/utils/localePaths";
 	import { mAny } from "@/lib/utils/anyMessage";
 	import Metadata from "@/components/utils/Metadata.svelte";
 
@@ -10,10 +12,9 @@
 </script>
 
 {#if !browser && data && data.title}
-	<Metadata
-		title={data.title}
-		image={getConfig().general.url + `/${data.type}/${data.id}/thumbnail.png`}
-	/>
+	{const origin = getSeoOrigin(getConfig().general.url, page.url.origin)}
+	{const thumbnailUrl = new URL(`${page.url.pathname}/thumbnail.png`, origin)}
+	<Metadata title={data.title} image={thumbnailUrl.href} />
 {/if}
 
-<RedirectFlash goal={data.title ?? mAny("pogo_" + data.type)} />
+<RedirectFlash goal={mAny("pogo_" + data.type)} />

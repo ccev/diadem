@@ -11,18 +11,10 @@
 	import {
 		deleteCurrentSelectedFilterset,
 		existsCurrentSelectedFilterset,
-		getCurrentSelectedFilterset,
-		getCurrentSelectedFiltersetEncoded,
-		getCurrentSelectedFiltersetInEdit,
+		getCurrentFiltersetShareUrl,
 		getCurrentSelectedFiltersetIsEmpty
 	} from "@/lib/features/filters/filtersetPageData.svelte";
-	import {
-		backupShareUrl,
-		canBackupShare,
-		canNativeShare,
-		hasClipboardWrite
-	} from "@/lib/utils/device";
-	import { getRootOrigin } from "@/lib/native/runtime";
+	import { backupShareUrl, canBackupShare } from "@/lib/utils/device";
 	import * as m from "@/lib/paraglide/messages";
 	import { isOpenModal, type ModalType } from "@/lib/ui/modal.svelte";
 	import { closeModal } from "@/lib/ui/modal.svelte.js";
@@ -49,17 +41,6 @@
 		}
 		closeModal(modalType);
 	}
-
-	function getShareUrl() {
-		const filterset = getCurrentSelectedFilterset();
-		if (filterset) {
-			let subCat = "";
-			if (filterset.subCategory) subCat = `/${filterset.subCategory}`;
-			return `${getRootOrigin()}/filter/${filterset.majorCategory}${subCat}/${getCurrentSelectedFiltersetEncoded()}`;
-		} else {
-			return getRootOrigin();
-		}
-	}
 </script>
 
 {#if showBaseButtons || showProgressButtons}
@@ -77,11 +58,11 @@
 						</span>
 					</Button>
 
-					{#if canBackupShare({ url: getShareUrl() })}
+					{#if canBackupShare({ url: getCurrentFiltersetShareUrl() })}
 						<Button
 							class="flex-1 @sm:flex-none"
 							variant="secondary"
-							onclick={() => backupShareUrl(getShareUrl())}
+							onclick={() => backupShareUrl(getCurrentFiltersetShareUrl())}
 						>
 							<Share2 size="14" />
 							<span>

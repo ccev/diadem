@@ -10,6 +10,7 @@ import {
 	type UserSettings
 } from "@/lib/services/userSettings.svelte";
 import { openModal } from "@/lib/ui/modal.svelte";
+import { getShareUrl } from "@/lib/utils/localePaths";
 import { getId } from "@/lib/utils/uuid";
 
 type FilterWithFilters = Exclude<AnyFilter, FilterS2Cell>;
@@ -168,13 +169,18 @@ export function getNewFilterset(): BaseFilterset {
 	};
 }
 
-export function getCurrentSelectedFiltersetEncoded() {
-	if (!filtersetPageData) return "";
-	const thisData = $state.snapshot(filtersetPageData.data);
-	thisData.id = "";
-	thisData.enabled = true;
-	const jsonStr = JSON.stringify(thisData);
-	return btoa(encodeURIComponent(jsonStr));
+export function getCurrentFiltersetShareUrl() {
+	const filterset = getCurrentSelectedFilterset();
+	if (!filterset) return getShareUrl("/");
+
+	const { majorCategory, subCategory } = filterset;
+	const categoryPath = subCategory ? `${majorCategory}/${subCategory}` : majorCategory;
+	const data = $state.snapshot(filterset.data);
+	data.id = "";
+	data.enabled = true;
+	const encoded = btoa(encodeURIComponent(JSON.stringify(data)));
+
+	return getShareUrl(`/filter/${categoryPath}/${encoded}`);
 }
 
 export function openFiltersetModal() {
