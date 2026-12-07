@@ -42,6 +42,25 @@ export type MapData =
 
 export type QueryableMapData = Exclude<MapData, LocationData>;
 
+export type FortImage = {
+	image_id: string;
+	image_url: string;
+	creation_timestamp_ms: number;
+	num_votes_from_game: number;
+	num_votes_niantic_wide: number;
+};
+
+export function getFortCoverPhotoUrl(
+	url: string | null | undefined,
+	images?: readonly FortImage[]
+) {
+	return url || images?.find((photo) => photo.image_url)?.image_url;
+}
+
+export function getFortPhotoLikes(images: readonly FortImage[]): number {
+	return images.reduce((total, image) => total + image.num_votes_niantic_wide, 0);
+}
+
 export type MinMapObject<T extends MapData> = Omit<T, "type" | "mapId">;
 
 export const allMapObjectTypes = Object.values(MapObjectType);

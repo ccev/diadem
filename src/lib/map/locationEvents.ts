@@ -18,11 +18,23 @@ import { openQuickActions } from "@/lib/ui/quickActions.svelte";
 import { getPrimaryPopupActions } from "@/lib/ui/primaryPopupActions";
 import { getPopupProps } from "@/lib/ui/popupProps";
 import { longPressDuration } from "@/lib/ui/actions/quickPress";
-import type { MapMouseEvent, MapTouchEvent } from "maplibre-gl";
+import type { Map, MapMouseEvent, MapTouchEvent } from "maplibre-gl";
 
-export { longPressDuration };
-export let pressTimer: ReturnType<typeof setTimeout>[] = [];
+let pressTimer: ReturnType<typeof setTimeout> | undefined;
 let suppressClickUntil = 0;
+
+export function registerMapLocationEvents(map: Map) {
+	map.on("contextmenu", onLocationContext);
+	map.on("touchstart", (event) => {
+		resetMapPress();
+		if (event.originalEvent.touches.length !== 1) return;
+
+		pressTimer = setTimeout(() => onLocationContext(event), longPressDuration);
+	});
+	map.on("touchend", onMapTouchEnd);
+	map.on("touchmove", clearPressTimer);
+	map.on("touchcancel", onMapTouchEnd);
+}
 
 export function onMapTouchEnd() {
 	clearPressTimer();
@@ -38,68 +50,71 @@ export function shouldSuppressMapClick() {
 	return Date.now() < suppressClickUntil;
 }
 
-export function onLocationContext(event: MapTouchEvent | MapMouseEvent) {
+export function onLocationContext(event: MapMouseEvent | MapTouchEvent) {
+	const { originalEvent, point } = event;
 	clearPressTimer();
 	event.preventDefault();
-	event.originalEvent.preventDefault();
+	originalEvent.preventDefault();
 
 	if (event.type === "contextmenu" && shouldSuppressMapClick()) return;
-	if (
-		event.type === "touchstart" ||
-		("pointerType" in event.originalEvent && event.originalEvent.pointerType === "touch")
-	)
-		suppressClickUntil = Infinity;
 
-	const coords = Coords.infer(event.lngLat);
+	const isTouch = "pointerType" in originalEvent && originalEvent.pointerType === "touch";
+	if (event.type === "touchstart" || isTouch) suppressClickUntil = Infinity;
+
 	if (getOpenedMenu() === Menu.SCOUT) {
-		setCurrentScoutCenter(coords);
+		setCurrentScoutCenter(Coords.infer(event.lngLat));
 		return;
 	}
 
-	const data = getMapObjectAtPoint(event.point, { quickActions: true });
-	if (data) {
-		const actionCoords = new Coords(data.lat, data.lon);
-		const bounds = event.target.getCanvas().getBoundingClientRect();
-		openQuickActions({
-			x: bounds.left + event.point.x,
-			y: bounds.top + event.point.y,
-			title: getPopupProps(data)?.title ?? "",
-			getActions: () => {
-				const actions = getPrimaryPopupActions(data, actionCoords.lat, actionCoords.lon);
-				const path = getCurrentPath({ data });
-				const url = new URL(getRootOrigin() + path);
-				url.searchParams.set("lang", getLocale());
-				const shareUrl = url.toString();
-				if (canNativeShare({ url: shareUrl })) {
-					actions.push({
-						label: m.popup_share(),
-						Icon: Share2,
-						onclick: () => backupShareUrl(shareUrl)
-					});
-				} else if (hasClipboardWrite()) {
-					actions.push({
-						label: m.copy_link(),
-						Icon: Link,
-						onclick: () => copyToClipboard(shareUrl)
-					});
-				}
-				if (hasClipboardWrite()) {
-					actions.push({
-						label: m.context_menu_copy_coordinates(),
-						Icon: Copy,
-						onclick: () => copyToClipboard(formattedCoordinates(actionCoords))
-					});
-				}
-				return actions;
-			},
-			trigger: event.target.getCanvas()
-		});
+	const data = getMapObjectAtPoint(point, { quickActions: true });
+	if (!data) {
+		openLocationPopup(Coords.infer(event.lngLat));
 		return;
 	}
-	openLocationPopup(coords);
+
+	const actionCoords = new Coords(data.lat, data.lon);
+	const canvas = event.target.getCanvas();
+	const bounds = canvas.getBoundingClientRect();
+	openQuickActions({
+		x: bounds.left + point.x,
+		y: bounds.top + point.y,
+		title: getPopupProps(data)?.title ?? "",
+		getActions: () => {
+			const actions = getPrimaryPopupActions(data, actionCoords.lat, actionCoords.lon);
+			const path = getCurrentPath({ data });
+			const url = new URL(getRootOrigin() + path);
+			url.searchParams.set("lang", getLocale());
+
+			const shareUrl = url.toString();
+			const canCopy = hasClipboardWrite();
+			if (canNativeShare({ url: shareUrl })) {
+				actions.push({
+					label: m.popup_share(),
+					Icon: Share2,
+					onclick: () => backupShareUrl(shareUrl)
+				});
+			} else if (canCopy) {
+				actions.push({
+					label: m.copy_link(),
+					Icon: Link,
+					onclick: () => copyToClipboard(shareUrl)
+				});
+			}
+
+			if (canCopy) {
+				actions.push({
+					label: m.context_menu_copy_coordinates(),
+					Icon: Copy,
+					onclick: () => copyToClipboard(formattedCoordinates(actionCoords))
+				});
+			}
+			return actions;
+		},
+		trigger: canvas
+	});
 }
 
 export function clearPressTimer() {
-	pressTimer.forEach((timer) => clearTimeout(timer));
-	pressTimer = [];
+	clearTimeout(pressTimer);
+	pressTimer = undefined;
 }

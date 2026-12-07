@@ -122,8 +122,7 @@
 		alt={data.name ?? m.pogo_gym()}
 		fortUrl={data.url}
 		fortIcon={getIconGym(data)}
-		fortName={data.name}
-		fortDescription={data.description}
+		images={data.images}
 	/>
 {/snippet}
 
@@ -476,17 +475,5 @@
 		</TitledMainSection>
 	{/if}
 
-	<AboutFort
-		title={m.about_this_gym()}
-		name={data.name}
-		description={data.description}
-		imageUrl={data.url}
-		sponsorId={data.sponsor_id}
-		partnerId={data.partner_id}
-		defaultName={m.pogo_gym()}
-		updated={data.updated}
-		lastModified={data.last_modified_timestamp}
-		firstSeen={data.first_seen_timestamp}
-		isRouteEndpoint={data.isRouteEndpoint}
-	/>
+	<AboutFort fort={data} />
 {/snippet}

@@ -21,12 +21,11 @@ import type {
 
 const log = getLogger("golbat");
 const config = getServerConfig().golbat;
-let updatedAfterSupported = false;
 
 export const golbatInFlight = { count: 0 };
 
 export function getUpdatedAfter(since?: number): number | undefined {
-	if (!updatedAfterSupported || typeof since !== "number") return undefined;
+	if (typeof since !== "number") return undefined;
 	const timestamp = Math.ceil(since);
 	// Golbat uses strict >; keep Pokemon's inclusive >= since boundary.
 	return Number.isSafeInteger(timestamp) && timestamp > 1 ? timestamp - 1 : undefined;
@@ -54,58 +53,34 @@ async function callGolbat<T>(
 
 	golbatInFlight.count += 1;
 	try {
-		const signal = AbortSignal.timeout(10_000);
-		for (let attempt = 0; attempt < 2; attempt++) {
-			const response = await thisFetch(url, {
-				method,
-				body: JSON.stringify(body),
-				headers,
-				signal
-			});
+		const response = await thisFetch(url, {
+			method,
+			body: JSON.stringify(body),
+			headers,
+			signal: AbortSignal.timeout(10_000)
+		});
 
-			if (response.ok) {
-				const fetched = performance.now();
-				const result = await response.json();
-				const done = performance.now();
-				log.debug(
-					"[%s] Request took %fms (parse %fms, in flight %d)",
-					url.pathname,
-					(done - start).toFixed(1),
-					(done - fetched).toFixed(1),
-					golbatInFlight.count - 1
-				);
-				return result;
-			}
-
-			const errorText = await response.text();
-			if (attempt === 0 && response.status === 422 && body?.updated_after !== undefined) {
-				try {
-					const problem = JSON.parse(errorText);
-					const rejectsUpdatedAfter =
-						Array.isArray(problem?.errors) &&
-						problem.errors.some(
-							(error: { location?: unknown; message?: unknown } | null) =>
-								error?.location === "body.updated_after" && error.message === "unexpected property"
-						);
-					if (rejectsUpdatedAfter) {
-						body = { ...body };
-						delete body.updated_after;
-						updatedAfterSupported = false;
-						continue;
-					}
-				} catch {
-					// Malformed problem JSON follows the normal error path.
-				}
-			}
-
+		if (!response.ok) {
 			log.error(
 				"[%s] Golbat returned a bad status | %d (%s)",
 				url.toString(),
 				response.status,
-				errorText
+				await response.text()
 			);
 			return undefined;
 		}
+
+		const fetched = performance.now();
+		const result = await response.json();
+		const done = performance.now();
+		log.debug(
+			"[%s] Request took %fms (parse %fms, in flight %d)",
+			url.pathname,
+			(done - start).toFixed(1),
+			(done - fetched).toFixed(1),
+			golbatInFlight.count - 1
+		);
+		return result;
 	} finally {
 		golbatInFlight.count -= 1;
 	}
@@ -167,13 +142,6 @@ export function fetchFortAvailability() {
 	return callGolbat<FortAvailability>("api/fort/available", "GET");
 }
 
-export async function fetchGolbatStatus() {
-	try {
-		const status = await callGolbat<GolbatStatus>("api/status", "GET");
-		updatedAfterSupported = status?.filters?.updated_after === true;
-		return status;
-	} catch (err) {
-		updatedAfterSupported = false;
-		throw err;
-	}
+export function fetchGolbatStatus() {
+	return callGolbat<GolbatStatus>("api/status", "GET");
 }

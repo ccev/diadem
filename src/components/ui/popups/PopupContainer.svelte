@@ -1,11 +1,13 @@
 <script lang="ts">
 	import { fly } from "svelte/transition";
 	import { getCurrentSelectedData } from "@/lib/mapObjects/currentSelectedState.svelte";
-	import { type MapData, MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+	import type { MapData } from "@/lib/mapObjects/mapObjectTypes";
+	import { closePopup } from "@/lib/mapObjects/interact";
 	import PopupBaseDrawer from "@/components/ui/popups/common/PopupBaseDrawer.svelte";
-	import { Coords } from "$lib/utils/coordinates";
 	import { watch } from "runed";
-	import PopupBaseStatic from "@/components/ui/popups/common/PopupBaseStatic.svelte";
+	import PopupBaseStatic, {
+		type MapObjectPopupProps
+	} from "@/components/ui/popups/common/PopupBaseStatic.svelte";
 	import { getPopupProps } from "@/lib/ui/popupProps";
 	import { isAllowedTwoSidebars } from "$lib/utils/device";
 	import { closeMenu } from "$lib/ui/menus.svelte";
@@ -18,13 +20,20 @@
 	} from "$lib/mapObjects/popupVisibility.svelte";
 
 	let {
-		alwaysExpanded = false
+		alwaysExpanded = false,
+		data: selectedData,
+		resolveProps = getPopupProps,
+		onclose = closePopup
 	}: {
 		alwaysExpanded?: boolean;
+		data?: MapData | null;
+		resolveProps?: (data: MapData) => MapObjectPopupProps | undefined;
+		onclose?: () => void;
 	} = $props();
 
-	let data = $derived(getCurrentSelectedData());
-	let doesDataExist = $derived(Boolean(data && data.type !== MapObjectType.S2_CELL));
+	const data = $derived(selectedData === undefined ? getCurrentSelectedData() : selectedData);
+	const selectedProps = $derived(data ? resolveProps(data) : undefined);
+	const open = $derived(selectedProps !== undefined);
 	let snapshotData: MapData | undefined = $state(undefined);
 	let popupWidth = 0;
 	let pendingVisibilityRequest: PopupVisibilityRequest | undefined;
@@ -53,25 +62,26 @@
 
 	watch(
 		() => data,
-		() => {
-			if (doesDataExist && data) {
-				if (!isAllowedTwoSidebars()) {
-					closeMenu();
-				}
-				snapshotData = $state.snapshot(data);
-			} else {
+		(data) => {
+			if (!data || !open) {
 				setPopupOcclusion(undefined);
+				return;
 			}
+
+			if (!isAllowedTwoSidebars()) closeMenu();
+			snapshotData = $state.snapshot(data);
 		}
 	);
 
-	let popupData = $derived(data ?? snapshotData);
-	let popupProps = $derived(popupData ? getPopupProps(popupData) : undefined);
-	let popupCoords = $derived(new Coords(popupData?.lat ?? 0, popupData?.lon ?? 0));
+	const popupData = $derived(data ?? snapshotData);
+	const popupProps = $derived.by(() => {
+		if (data) return selectedProps;
+		if (snapshotData) return resolveProps(snapshotData);
+	});
 </script>
 
 {#if alwaysExpanded}
-	{#if doesDataExist}
+	{#if open}
 		<div
 			bind:offsetWidth={null, updatePopupWidth}
 			class="h-full min-w-80 max-w-110 basis-110 shrink grow-0"
@@ -82,14 +92,14 @@
 				class="z-10 h-full relative overflow-y-auto rounded-l-xl border border-border bg-card pt-6 pointer-events-auto"
 			>
 				<PopupBaseStatic
-					coords={popupCoords}
 					data={popupData}
 					props={popupProps}
+					{onclose}
 					onlyShowNavigationButton={false}
 				/>
 			</div>
 		</div>
 	{/if}
 {:else}
-	<PopupBaseDrawer open={doesDataExist} coords={popupCoords} data={popupData} props={popupProps} />
+	<PopupBaseDrawer {open} data={popupData} props={popupProps} {onclose} />
 {/if}

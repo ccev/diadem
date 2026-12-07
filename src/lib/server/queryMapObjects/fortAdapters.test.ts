@@ -50,6 +50,30 @@ const gym = {
 } satisfies Golbat.GolbatGymResult;
 
 describe("fort API adapters", () => {
+	it.each(["gym", "pokestop"])("serves %s galleries only when provided by Golbat", async (type) => {
+		const fort = { ...gym, id: type, url: "https://example.com/cover", quests: [] };
+		const fetchFort =
+			type === "gym" ? vi.spyOn(golbat, "getGolbatGym") : vi.spyOn(golbat, "getGolbatPokestop");
+		const query = type === "gym" ? new ApiGymQuery() : new ApiPokestopQuery();
+
+		fetchFort.mockResolvedValue(fort);
+		expect(await query.getSingle(fort.id)).not.toHaveProperty("images");
+		fetchFort.mockResolvedValue({ ...fort, images: null });
+		expect(await query.getSingle(fort.id)).not.toHaveProperty("images");
+
+		const images = [
+			{
+				image_id: "scanned-photo",
+				image_url: "https://example.com/photo",
+				creation_timestamp_ms: 1_700_000_000_000,
+				num_votes_from_game: 0,
+				num_votes_niantic_wide: 5
+			}
+		];
+		fetchFort.mockResolvedValue({ ...fort, images });
+		expect((await query.getSingle(fort.id))?.images).toEqual(images);
+	});
+
 	it("counts the full Pokemon scan while retaining the inclusive local delta boundary", async () => {
 		const cutoff = vi.spyOn(golbat, "getUpdatedAfter").mockReturnValue(99);
 		const scan = vi.spyOn(golbat, "getMultiplePokemon").mockResolvedValue({

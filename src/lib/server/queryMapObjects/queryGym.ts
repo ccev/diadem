@@ -2,6 +2,7 @@ import { shouldDisplayRaid } from "@/lib/features/filterLogic/gym";
 import type { FilterGym } from "@/lib/features/filters/filters";
 import { MapObjectType, type MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import { requestLimits } from "@/lib/server/api/rateLimit";
+import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
 import { DbMapObjectQuery } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
 import type { GymData } from "@/lib/types/mapObjectData/gym";
@@ -18,6 +19,7 @@ export class GymQuery extends DbMapObjectQuery<GymData, FilterGym> {
 		"lon",
 		"name",
 		"url",
+		"gym.images AS raw_images",
 		"description",
 		"sponsor_id",
 		"partner_id",
@@ -97,6 +99,8 @@ export class GymQuery extends DbMapObjectQuery<GymData, FilterGym> {
 	}
 
 	prepare(data: MinMapObject<GymData>, context?: FeaturePermissionContext): void {
+		prepareFortImages(data);
+
 		if (context && !context.isAllowedAt(Features.RAID, data.lat, data.lon)) {
 			stripRaidFields(data);
 		}

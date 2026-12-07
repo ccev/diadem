@@ -1,4 +1,4 @@
-import type { MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
+import type { FortImage, MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import type {
 	GolbatGymResult,
 	GolbatPokestopResult,
@@ -14,14 +14,16 @@ function blobToString(value: object | string | null | undefined) {
 }
 
 export function mapGym(g: GolbatGymResult): MinMapObject<GymData> {
-	const { available_slots, deleted, defenders, rsvps, ...rest } = g;
-	return {
+	const { available_slots, deleted, defenders, rsvps, images, ...rest } = g;
+	const gym: MinMapObject<GymData> = {
 		...rest,
 		availble_slots: available_slots ?? undefined,
 		deleted: deleted ? 1 : 0,
 		defenders: defenders ?? undefined,
 		rsvps: rsvps ?? undefined
 	};
+	if (Array.isArray(images)) gym.images = images;
+	return gym;
 }
 
 export function mapStation(s: GolbatStationResult): MinMapObject<StationData> {
@@ -54,9 +56,10 @@ export function mapPokestop(p: GolbatPokestopResult): MinMapObject<PokestopData>
 		alternative_quest_pokemon_form_id,
 		showcase_focus,
 		showcase_rankings,
+		images,
 		...rest
 	} = p;
-	return {
+	const pokestop: MinMapObject<PokestopData> = {
 		...rest,
 		deleted: deleted ? 1 : 0,
 		quest_rewards: blobToString(quest_rewards),
@@ -65,4 +68,26 @@ export function mapPokestop(p: GolbatPokestopResult): MinMapObject<PokestopData>
 		showcase_rankings: blobToString(showcase_rankings),
 		incident: invasions ?? []
 	};
+	if (Array.isArray(images)) pokestop.images = images;
+	return pokestop;
+}
+
+export function parseFortImages(raw: string | null | undefined): FortImage[] | undefined {
+	if (!raw) return;
+
+	try {
+		const images: unknown = JSON.parse(raw);
+		return Array.isArray(images) ? images : undefined;
+	} catch {
+		// A malformed gallery should not prevent the fort from being returned.
+		return undefined;
+	}
+}
+
+export function prepareFortImages(fort: { images?: FortImage[]; raw_images?: string | null }) {
+	if (!("raw_images" in fort)) return;
+
+	const images = parseFortImages(fort.raw_images);
+	if (images) fort.images = images;
+	delete fort.raw_images;
 }

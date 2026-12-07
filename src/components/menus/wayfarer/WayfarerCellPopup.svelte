@@ -1,80 +1,132 @@
-<script lang="ts">
+<script module lang="ts">
+	import { getFortCoverPhotoUrl, type MapData } from "@/lib/mapObjects/mapObjectTypes";
 	import {
-		getClickedL14Cell,
 		getPokestopsRequiredForNewGym,
 		getWayfarerCellHighlight,
-		setClickedL14Cell
+		openWayfarerFort,
+		type WayfarerCellData
 	} from "@/lib/features/wayfarerMap.svelte";
-	import WayfarerBasePopup from "@/components/ui/popups/WayfarerBasePopup.svelte";
+	import type { MapObjectPopupProps } from "@/components/ui/popups/common/PopupBaseStatic.svelte";
+	import Button from "@/components/ui/input/Button.svelte";
+	import ImagePopup from "@/components/ui/popups/common/ImagePopup.svelte";
 	import IconValue from "@/components/ui/popups/common/IconValue.svelte";
-	import { Circle, Diamond, TriangleAlert } from "@lucide/svelte";
-	import * as m from "@/lib/paraglide/messages";
+	import StatsMainCard from "@/components/ui/popups/common/StatsMainCard.svelte";
+	import StatsMainCardEntry from "@/components/ui/popups/common/StatsMainCardEntry.svelte";
+	import TitledMainSection from "@/components/ui/popups/common/TitledMainSection.svelte";
+	import { getIconPokestop } from "@/lib/services/uicons.svelte";
+	import { formatNumber } from "@/lib/utils/numberFormat";
+	import {
+		ArrowRight,
+		Circle,
+		CircleFadingArrowUp,
+		Diamond,
+		ThumbsUp,
+		TriangleAlert
+	} from "@lucide/svelte";
+	import type { Map } from "maplibre-gl";
+	import { m } from "@/lib/paraglide/messages";
 
-	let data = $derived(getClickedL14Cell());
-	let highlight = $derived(data ? getWayfarerCellHighlight(data.fortCount, data.gymCount) : "");
+	export { nextGymCards };
 
-	let fillColor = $derived.by(() => {
-		const h = highlight;
-		if (h === "red") return "var(--wayfarer-l14-fill-red)";
-		if (h === "amber") return "var(--wayfarer-l14-fill-amber)";
-		if (h === "green") return "var(--wayfarer-l14-fill-green)";
-		return "transparent";
-	});
-	let strokeColor = $derived.by(() => {
-		const h = highlight;
-		if (h === "red") return "var(--wayfarer-l14-stroke-red)";
-		if (h === "amber") return "var(--wayfarer-l14-stroke-amber)";
-		if (h === "green") return "var(--wayfarer-l14-stroke-green)";
-		return "var(--wayfarer-l14-stroke)";
-	});
+	export function getWayfarerCellPopupProps(
+		main: MapObjectPopupProps["main"]
+	): MapObjectPopupProps {
+		return {
+			title: m.wayfarer_cell_title(),
+			image,
+			overview,
+			main,
+			actions: false,
+			canShare: false
+		};
+	}
 </script>
 
-{#if data}
-	<WayfarerBasePopup
-		class="pb-2"
-		isExpanded={() => true}
-		canShare={false}
-		onclose={() => setClickedL14Cell(undefined)}
-	>
-		{#snippet image()}
-			<div
-				class="size-9 border-3 shrink-0 -skew-2"
-				style:background-color={fillColor}
-				style:border-color={strokeColor}
-			></div>
-		{/snippet}
+{#snippet image(data: MapData)}
+	{@const { fortCount, gymCount } = data as WayfarerCellData}
+	{@const highlight = getWayfarerCellHighlight(fortCount, gymCount)}
+	{@const fillColor = highlight ? `var(--wayfarer-l14-fill-${highlight})` : "transparent"}
+	{@const strokeColor = highlight
+		? `var(--wayfarer-l14-stroke-${highlight})`
+		: "var(--wayfarer-l14-stroke)"}
+	<div
+		class="size-9 shrink-0 -skew-2 border-3"
+		style:background-color={fillColor}
+		style:border-color={strokeColor}
+	></div>
+{/snippet}
 
-		{#snippet title()}
-			<div class="text-lg font-semibold tracking-tight">
-				{m.wayfarer_cell_title()}
+{#snippet overview(data: MapData)}
+	{@const { fortCount, gymCount } = data as WayfarerCellData}
+	{@const pokestopCount = fortCount - gymCount}
+	<StatsMainCard class="w-full">
+		{#if gymCount >= 3}
+			<IconValue Icon={TriangleAlert}>
+				{m.wayfarer_gym_limit_reached()}
+			</IconValue>
+		{:else}
+			{@const pokestopsRequired = getPokestopsRequiredForNewGym(fortCount, gymCount)}
+			<div class="space-y-1">
+				<p class="text-3xl leading-none font-semibold tabular-nums">
+					{formatNumber(pokestopsRequired)}
+				</p>
+				<p class="text-muted-foreground">
+					{#if pokestopsRequired === 1}
+						{m.wayfarer_pokestop_required_for_gym()}
+					{:else}
+						{m.wayfarer_pokestops_required_for_gym()}
+					{/if}
+				</p>
 			</div>
-		{/snippet}
+		{/if}
 
-		{#snippet content()}
-			<p class="mb-1">
-				{#if data.gymCount >= 3}
-					<IconValue Icon={TriangleAlert}>
-						{m.wayfarer_gym_limit_reached()}
-					</IconValue>
-				{:else}
-					{@html m.wayfarer_pokestops_required_for_gym({
-						count: getPokestopsRequiredForNewGym(data.fortCount, data.gymCount)
-					})}
-				{/if}
-			</p>
+		<hr class="border-border" />
+		<StatsMainCardEntry
+			Icon={Circle}
+			class="[&_svg]:fill-(--wayfarer-fort-pokestop) [&_svg]:stroke-(--wayfarer-fort-pokestop-stroke)"
+			name={m.wayfarer_pokestops_count()}
+			value={formatNumber(pokestopCount)}
+		/>
+		<StatsMainCardEntry
+			Icon={Diamond}
+			class="[&_svg]:fill-(--wayfarer-fort-gym) [&_svg]:stroke-(--wayfarer-fort-gym-stroke)"
+			name={m.wayfarer_gyms_count()}
+			value={formatNumber(gymCount)}
+		/>
+	</StatsMainCard>
+{/snippet}
 
-			<IconValue
-				Icon={Circle}
-				class="*:fill-(--wayfarer-fort-pokestop) *:stroke-(--wayfarer-fort-pokestop-stroke)"
-			>
-				{@html m.wayfarer_pokestops_count({ count: data.fortCount - data.gymCount })}
-			</IconValue>
-			<IconValue
-				Icon={Diamond}
-				class="*:fill-(--wayfarer-fort-gym) *:stroke-(--wayfarer-fort-gym-stroke)"
-			>
-				{@html m.wayfarer_gyms_count({ count: data.gymCount })}
-			</IconValue>
-		{/snippet}
-	</WayfarerBasePopup>
-{/if}
+{#snippet nextGymCards(data: MapData, map: Map | undefined)}
+	{@const { nextGyms } = data as WayfarerCellData}
+	{#if nextGyms.length}
+		{@const pokestopIcon = getIconPokestop({})}
+		<TitledMainSection Icon={CircleFadingArrowUp} title={m.wayfarer_next_gyms()}>
+			<div class="-mx-4 flex gap-2 overflow-x-auto px-4 pb-2 touch-pan-x">
+				{#each nextGyms as { fort, score } (fort.id)}
+					{@const name = fort.name || m.unknown_pokestop()}
+					<Button
+						type="button"
+						variant=""
+						size=""
+						class="w-64 max-w-full shrink-0 justify-start! gap-3! rounded-lg border border-border bg-accent p-4 text-left whitespace-normal! text-accent-foreground hover:bg-accent-highlight active:bg-accent-highlight"
+						onclick={() => map && openWayfarerFort(fort, map)}
+					>
+						<ImagePopup
+							src={getFortCoverPhotoUrl(fort.url, fort.images) ?? pokestopIcon}
+							alt=""
+							class="size-14 shrink-0 rounded-full object-cover"
+						/>
+						<span class="min-w-0 text-base font-normal">
+							<span class="line-clamp-2 wrap-break-word font-semibold">{name}</span>
+							<span class="flex items-center gap-1.5 text-muted-foreground">
+								<ThumbsUp class="size-3.5 shrink-0" />
+								{formatNumber(score)}
+							</span>
+						</span>
+						<ArrowRight class="ml-auto size-4 shrink-0 text-muted-foreground" />
+					</Button>
+				{/each}
+			</div>
+		</TitledMainSection>
+	{/if}
+{/snippet}

@@ -1,5 +1,6 @@
 import { status, type ServiceError } from "@grpc/grpc-js";
 import type * as pb from "@/lib/server/api/grpc/golbat_api";
+import { parseFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
 import type {
 	FortCombinedScanResponse,
 	GolbatGymResult,
@@ -63,10 +64,19 @@ export function toFortCombinedScanRequest(body: FortCombinedScanBody): pb.FortCo
 }
 
 function fromGym(g: pb.Gym): GolbatGymResult {
-	const { defenders_json, rsvps_json, guarding_pokemon_display_json, cell_id, ...rest } = g;
+	const {
+		defenders_json,
+		rsvps_json,
+		guarding_pokemon_display_json,
+		images_json,
+		cell_id,
+		...rest
+	} = g;
 	const gym = rest as GolbatGymResult;
 	if (defenders_json !== undefined) gym.defenders = JSON.parse(defenders_json);
 	if (rsvps_json !== undefined) gym.rsvps = JSON.parse(rsvps_json);
+	const images = parseFortImages(images_json);
+	if (images) gym.images = images;
 	return gym;
 }
 
@@ -89,6 +99,7 @@ function fromPokestop(p: pb.Pokestop): GolbatPokestopResult {
 		alternative_quest_conditions_json,
 		showcase_focus_json,
 		showcase_rankings_json,
+		images_json,
 		cell_id,
 		invasions,
 		...rest
@@ -101,6 +112,8 @@ function fromPokestop(p: pb.Pokestop): GolbatPokestopResult {
 	if (showcase_focus_json !== undefined) stop.showcase_focus = showcase_focus_json;
 	if (showcase_rankings_json !== undefined) stop.showcase_rankings = showcase_rankings_json;
 	if (invasions?.length) stop.invasions = invasions as Incident[];
+	const images = parseFortImages(images_json);
+	if (images) stop.images = images;
 	return stop;
 }
 

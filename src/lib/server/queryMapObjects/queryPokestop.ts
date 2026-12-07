@@ -7,6 +7,7 @@ import type { FilterPokestop } from "@/lib/features/filters/filters";
 import { MapObjectType, type MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import { requestLimits } from "@/lib/server/api/rateLimit";
 import { queryJoined } from "@/lib/server/db/external/internalQuery";
+import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
 import { DbMapObjectQuery } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
 import type { ContestRankings, Incident, PokestopData } from "@/lib/types/mapObjectData/pokestop";
@@ -37,6 +38,7 @@ const FIELDS_POKESTOP = [
 	"pokestop.lon",
 	"pokestop.name",
 	"pokestop.url",
+	"pokestop.images AS raw_images",
 	"pokestop.description",
 	"pokestop.sponsor_id",
 	"pokestop.partner_id",
@@ -373,6 +375,8 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 	}
 
 	prepare(data: MinMapObject<PokestopData>, context?: FeaturePermissionContext): void {
+		prepareFortImages(data);
+
 		data.quests = [];
 		if (data.alternative_quest_target && data.alternative_quest_rewards) {
 			const reward = parseQuestReward(data.alternative_quest_rewards);

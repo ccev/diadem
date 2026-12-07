@@ -15,20 +15,9 @@
 		resetUpdateMapObjectsInterval
 	} from "@/lib/map/mapObjectsInterval";
 	import { getMap, setMap } from "@/lib/map/map.svelte";
-	import {
-		clearPressTimer,
-		onLocationContext,
-		onMapTouchEnd,
-		resetMapPress
-	} from "$lib/map/locationEvents";
+	import { registerMapLocationEvents, resetMapPress } from "$lib/map/locationEvents";
 	import { clearLoadMapObjectsInterval } from "@/lib/map/loadMapObjects";
-	import {
-		onMapDragStart,
-		onMapMoveEnd,
-		onMapMoveStart,
-		onTouchStart,
-		onWindowFocus
-	} from "@/lib/map/events";
+	import { onMapDragStart, onMapMoveEnd, onMapMoveStart, onWindowFocus } from "@/lib/map/events";
 	import type * as maplibre from "maplibre-gl";
 	import GeometryLayer from "@/components/map/GeometryLayer.svelte";
 	import DebugMenu from "@/components/map/DebugMenu.svelte";
@@ -78,11 +67,7 @@
 		setMap(map);
 
 		map.on("moveend", onMapMoveEnd);
-		map.on("contextmenu", onLocationContext);
-		map.on("touchstart", onTouchStart);
-		map.on("touchend", onMapTouchEnd);
-		map.on("touchmove", clearPressTimer);
-		map.on("touchcancel", onMapTouchEnd);
+		registerMapLocationEvents(map);
 		map.on("dragstart", onMapDragStart);
 		map.on("movestart", onMapMoveStart);
 

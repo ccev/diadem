@@ -2,7 +2,8 @@ import { shouldDisplayContest } from "@/lib/features/filterLogic/pokestop";
 import { shouldDisplayStation } from "@/lib/features/filterLogic/station";
 import type { FilterPokestop, FilterStation } from "@/lib/features/filters/filters";
 import type { BaseFilterset } from "@/lib/features/filters/filtersets";
-import { queryJoined } from "@/lib/server/db/external/internalQuery";
+import { query, queryJoined } from "@/lib/server/db/external/internalQuery";
+import { GymQuery } from "@/lib/server/queryMapObjects/queryGym";
 import { PokestopQuery } from "@/lib/server/queryMapObjects/queryPokestop";
 import { StationQuery } from "@/lib/server/queryMapObjects/queryStation";
 import { FeaturePermissionContext, type PermittedPolygon } from "@/lib/services/user/checkPerm";
@@ -30,6 +31,7 @@ vi.mock("@/lib/services/masterfile", () => ({
 vi.mock("@/lib/utils/currentTimestamp", () => ({ currentTimestamp: () => 100 }));
 vi.mock("@/lib/server/api/rateLimit", () => ({ requestLimits: { pokestop: 100 } }));
 vi.mock("@/lib/server/db/external/internalQuery", () => ({
+	query: vi.fn(),
 	queryJoined: vi.fn().mockResolvedValue([])
 }));
 vi.mock("$lib/features/masterStats.svelte", () => ({}));
@@ -99,10 +101,33 @@ describe("restricted pokestop SQL", () => {
 
 			expect(sql).toContain("SELECT DISTINCT pokestop.id AS id");
 			expect(sql).toContain("LIMIT 26");
+			expect(sql).toContain("pokestop.images AS raw_images");
 			expect(sql.split(whereSql)).toHaveLength(3);
 			expect(values).toEqual([...spatialValues, ...spatialValues]);
 		}
 	);
+});
+
+it("selects and decodes the gym gallery directly from SQL", async () => {
+	const images = [
+		{
+			image_id: "gym-photo",
+			image_url: "https://example.com/photo",
+			creation_timestamp_ms: 1_700_000_000_000,
+			num_votes_from_game: 2,
+			num_votes_niantic_wide: 5
+		}
+	];
+	const row = { id: "gym", lat: 1, lon: 2, raw_images: JSON.stringify(images) };
+	vi.mocked(query).mockResolvedValueOnce([row]);
+	const gym = await new GymQuery().getSingle(row.id);
+
+	expect(query).toHaveBeenCalledExactlyOnceWith(
+		expect.stringContaining("gym.images AS raw_images"),
+		[row.id]
+	);
+	expect(gym?.images).toEqual(images);
+	expect(gym).not.toHaveProperty("raw_images");
 });
 
 class TestStationQuery extends StationQuery {

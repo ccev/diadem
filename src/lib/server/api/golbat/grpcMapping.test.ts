@@ -1,6 +1,6 @@
 import { describe, expect, it } from "vitest";
 import { status } from "@grpc/grpc-js";
-import { PokemonScanRequest } from "../grpc/golbat_api";
+import { FortScanResponse, PokemonScanRequest } from "../grpc/golbat_api";
 import {
 	describeGrpcError,
 	fromFortScanResponse,
@@ -142,6 +142,7 @@ describe("fromGymScanResponse", () => {
 		const res = fromGymScanResponse({ gyms: [{ id: "g", lat: 0, lon: 0 }] });
 		expect(res.gyms[0].defenders).toBeUndefined();
 		expect(res.gyms[0].raid_pokemon_id).toBeUndefined();
+		expect(res.gyms[0]).not.toHaveProperty("images");
 		expect(res.examined).toBe(0);
 		expect(res.limit_reached).toBe(false);
 	});
@@ -207,6 +208,7 @@ describe("fromPokestopScanResponse", () => {
 		});
 		expect(res.pokestops[0].enabled).toBeUndefined();
 		expect(res.pokestops[0].invasions).toBeUndefined();
+		expect(res.pokestops[0]).not.toHaveProperty("images");
 	});
 });
 
@@ -339,6 +341,29 @@ describe("toFortCombinedScanRequest", () => {
 });
 
 describe("fromFortScanResponse", () => {
+	it("decodes gym and pokestop galleries from protobuf into photo arrays", () => {
+		const images = [
+			{
+				image_id: "photo",
+				image_url: "https://example.com/photo",
+				creation_timestamp_ms: 1_700_000_000_000,
+				num_votes_from_game: 0,
+				num_votes_niantic_wide: 5
+			}
+		];
+		const images_json = JSON.stringify(images);
+		const bytes = FortScanResponse.encode({
+			gyms: [{ id: "g", lat: 1, lon: 2, images_json }],
+			pokestops: [{ id: "p", lat: 1, lon: 2, images_json }]
+		}).finish();
+
+		const res = fromFortScanResponse(FortScanResponse.decode(bytes));
+		for (const fort of [res.gyms[0], res.pokestops[0]]) {
+			expect(fort.images).toEqual(images);
+			expect(fort).not.toHaveProperty("images_json");
+		}
+	});
+
 	it("maps the three slices through the per-type converters and keeps per-type stats", () => {
 		const res = fromFortScanResponse({
 			gyms: [{ id: "g1", lat: 1, lon: 2, defenders_json: "[]", cell_id: "1" }],

@@ -7,12 +7,16 @@
 	let {
 		updated,
 		lastModified,
-		firstSeen
+		firstSeen,
+		created
 	}: {
 		updated?: number;
 		lastModified?: number;
 		firstSeen?: number;
+		created?: number;
 	} = $props();
+
+	const firstTimestamp = $derived(created ?? firstSeen);
 </script>
 
 {#if updated}
@@ -31,10 +35,10 @@
 	</StatsMainCardEntry>
 {/if}
 
-{#if firstSeen}
-	<StatsMainCardEntry Icon={Search} name={m.first_seen()}>
+{#if firstTimestamp}
+	<StatsMainCardEntry Icon={Search} name={created === undefined ? m.first_seen() : m.created()}>
 		{#snippet value()}
-			<UpdatedTimeCountdown timestamp={firstSeen} />
+			<UpdatedTimeCountdown timestamp={firstTimestamp} />
 		{/snippet}
 	</StatsMainCardEntry>
 {/if}

@@ -1,4 +1,4 @@
-import type { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+import type { FortImage, MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
 
 export type GymData = {
 	id: string;
@@ -8,6 +8,7 @@ export type GymData = {
 	lon: number;
 	name?: string;
 	url?: string;
+	images?: FortImage[];
 	last_modified_timestamp?: number;
 	raid_end_timestamp?: number;
 	raid_spawn_timestamp?: number;

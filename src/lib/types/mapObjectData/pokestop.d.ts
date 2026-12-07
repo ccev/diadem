@@ -1,4 +1,4 @@
-import type { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+import type { FortImage, MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
 import type { PokemonVisual } from "@/lib/types/mapObjectData/pokemon";
 import type { RewardType } from "@/lib/utils/pokestopUtils";
 
@@ -12,6 +12,7 @@ export type PokestopData = {
 	quests: QuestData[];
 	name?: string;
 	url?: string;
+	images?: FortImage[];
 	lure_expire_timestamp?: number;
 	last_modified_timestamp?: number;
 	updated: number;

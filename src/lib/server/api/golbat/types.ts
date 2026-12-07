@@ -1,5 +1,5 @@
 import type { MinMax } from "@/lib/features/filters/filtersets";
-import type { MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
+import type { FortImage, MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import type { GymData, GymDefender, Rsvp } from "@/lib/types/mapObjectData/gym";
 import type { ContestFocus, Incident, PokestopData } from "@/lib/types/mapObjectData/pokestop";
 import type { PokemonData } from "@/lib/types/mapObjectData/pokemon";
@@ -61,7 +61,6 @@ export type FortScanBody = {
 export type GolbatStatus = {
 	features: { fort_in_memory: boolean };
 	limits: { max_fort_results: number };
-	filters?: { updated_after?: boolean };
 };
 
 export type FortAvailability = {
@@ -133,12 +132,13 @@ export type PokemonResponse = {
 
 export type GolbatGymResult = Omit<
 	MinMapObject<GymData>,
-	"availble_slots" | "defenders_raw" | "defenders" | "raw_rsvps" | "rsvps" | "deleted"
+	"availble_slots" | "defenders_raw" | "defenders" | "raw_rsvps" | "rsvps" | "deleted" | "images"
 > & {
 	available_slots?: number | null;
 	deleted: boolean;
 	defenders?: GymDefender[] | null;
 	rsvps?: Rsvp[] | null;
+	images?: FortImage[] | null;
 };
 
 export type GolbatPokestopResult = Omit<
@@ -149,6 +149,7 @@ export type GolbatPokestopResult = Omit<
 	| "alternative_quest_rewards"
 	| "showcase_focus"
 	| "showcase_rankings"
+	| "images"
 > & {
 	deleted: boolean;
 	invasions?: Incident[];
@@ -158,6 +159,7 @@ export type GolbatPokestopResult = Omit<
 	alternative_quest_pokemon_form_id?: number | null;
 	showcase_focus?: object | string | null;
 	showcase_rankings?: object | string | null;
+	images?: FortImage[] | null;
 };
 
 export type GolbatStationResult = Omit<

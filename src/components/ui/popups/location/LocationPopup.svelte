@@ -69,8 +69,7 @@
 					fortIcon={nearby.type === MapObjectType.GYM
 						? getIconGym(nearby)
 						: getIconPokestop(nearby)}
-					fortName={nearby.name}
-					fortDescription={nearby.description}
+					images={nearby.images}
 				/>
 			{:else}
 				<ImagePopup class="size-10 shrink-0" src={getIconStation(nearby)} alt={m.pogo_station()} />

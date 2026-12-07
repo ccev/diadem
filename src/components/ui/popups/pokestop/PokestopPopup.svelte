@@ -135,8 +135,7 @@
 		alt={data.name ?? m.pogo_pokestop()}
 		fortUrl={data.url}
 		fortIcon={getIconPokestop(data)}
-		fortName={data.name}
-		fortDescription={data.description}
+		images={data.images}
 	/>
 {/snippet}
 
@@ -660,17 +659,5 @@
 		</TitledMainSection>
 	{/if}
 
-	<AboutFort
-		title={m.about_this_pokestop()}
-		name={data.name}
-		description={data.description}
-		imageUrl={data.url}
-		sponsorId={data.sponsor_id}
-		partnerId={data.partner_id}
-		defaultName={m.pogo_pokestop()}
-		updated={data.updated}
-		lastModified={data.last_modified_timestamp}
-		firstSeen={data.first_seen_timestamp}
-		isRouteEndpoint={data.isRouteEndpoint}
-	/>
+	<AboutFort fort={data} />
 {/snippet}

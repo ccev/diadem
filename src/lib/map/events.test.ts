@@ -31,13 +31,7 @@ vi.mock("@/lib/services/userSettings.svelte.js", () => ({
 	getUserSettings: vi.fn(),
 	updateMapPosition: vi.fn()
 }));
-vi.mock("@/lib/map/locationEvents", () => ({
-	clearPressTimer: vi.fn(),
-	resetMapPress: vi.fn(),
-	longPressDuration: 500,
-	onLocationContext: vi.fn(),
-	pressTimer: []
-}));
+vi.mock("@/lib/map/locationEvents", () => ({ clearPressTimer: vi.fn() }));
 vi.mock("@/lib/ui/quickActions.svelte", () => ({ closeQuickActions: vi.fn() }));
 
 import { updateFeatures } from "./featuresGen.svelte";
