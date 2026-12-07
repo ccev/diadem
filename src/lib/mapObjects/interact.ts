@@ -122,7 +122,7 @@ export function openLocationPopup(
 	options: { replace?: boolean; zoom?: number; isCurrentLocation?: boolean } = {}
 ) {
 	const data = createLocationData(coords, options.zoom, options.isCurrentLocation);
-	requestPopupVisibilityCheck(data);
+	requestPopupVisibilityCheck({ data });
 	openPopup(data, false, { initialize: options.replace });
 }
 
@@ -169,10 +169,10 @@ export function clickMapHandler(event: MapMouseEvent) {
 	} else {
 		const data = getMapObjectAtPoint(event.point);
 		if (data) {
-			requestPopupVisibilityCheck(
+			requestPopupVisibilityCheck({
 				data,
-				data.type === MapObjectType.ROUTE ? getRouteBounds(data) : undefined
-			);
+				bounds: data.type === MapObjectType.ROUTE ? getRouteBounds(data) : undefined
+			});
 			openPopup(data);
 		} else {
 			closeMenu();

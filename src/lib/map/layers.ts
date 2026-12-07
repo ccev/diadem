@@ -36,6 +36,7 @@ export enum CoverageMapLayerId {
 export enum WayfarerLayerId {
 	FORT_CIRCLES = "wayfarerFortCircles",
 	FORT_DIAMONDS = "wayfarerFortDiamonds",
+	FORT_PHOTO_SCORES = "wayfarerFortPhotoScores",
 	CELLS_14_FILL = "wayfarerCells14Fill",
 	CELLS_14_LINE = "wayfarerCells14Line",
 	CELLS_14_LINE_RED = "wayfarerCells14LineRed",

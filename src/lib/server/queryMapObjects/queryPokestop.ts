@@ -7,7 +7,8 @@ import type { FilterPokestop } from "@/lib/features/filters/filters";
 import { MapObjectType, type MinMapObject } from "@/lib/mapObjects/mapObjectTypes";
 import { requestLimits } from "@/lib/server/api/rateLimit";
 import { queryJoined } from "@/lib/server/db/external/internalQuery";
-import { DbMapObjectQuery } from "@/lib/server/queryMapObjects/MapObjectQuery";
+import { prepareFortImages } from "@/lib/server/queryMapObjects/fortApiMapping";
+import { DbMapObjectQuery, withFortImageColumn } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
 import type { ContestRankings, Incident, PokestopData } from "@/lib/types/mapObjectData/pokestop";
 import { currentTimestamp } from "@/lib/utils/currentTimestamp";
@@ -90,10 +91,15 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 	protected readonly joins = "LEFT JOIN incident ON incident.pokestop_id = pokestop.id";
 	protected readonly extraWhere = ["deleted = 0"];
 
+	protected getSelectFields() {
+		return withFortImageColumn(this.table, this.fields);
+	}
+
 	protected buildLimitedQuery(
 		whereSql: string,
 		values: unknown[],
-		actualLimit: number
+		actualLimit: number,
+		fields: string[]
 	): { sql: string; values: unknown[] } {
 		// Limit distinct stops before rejoining incidents so child rows do not consume the object limit.
 		const sql = `
@@ -102,7 +108,7 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 				FROM ${this.table} ${this.joins}${whereSql}
 				LIMIT ${actualLimit + 1}
 			)
-			SELECT ${this.fields.join(",")}
+			SELECT ${fields.join(",")}
 			FROM limited_ids
 			JOIN ${this.table} ON ${this.idColumn} = limited_ids.id
 			${this.joins}${whereSql}
@@ -373,6 +379,8 @@ export class PokestopQuery extends DbMapObjectQuery<PokestopData, FilterPokestop
 	}
 
 	prepare(data: MinMapObject<PokestopData>, context?: FeaturePermissionContext): void {
+		prepareFortImages(data);
+
 		data.quests = [];
 		if (data.alternative_quest_target && data.alternative_quest_rewards) {
 			const reward = parseQuestReward(data.alternative_quest_rewards);

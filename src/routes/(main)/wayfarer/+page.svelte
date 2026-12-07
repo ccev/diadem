@@ -10,10 +10,20 @@
 	import { clearMapPositionUrlParams } from "$lib/map/mapPositionParams.svelte";
 	import { useMetadata } from "@/lib/ui/metadata.svelte";
 	import MapWayfarer from "@/components/map/MapWayfarer.svelte";
-	import WayfarerFortPopup from "@/components/menus/wayfarer/WayfarerFortPopup.svelte";
-	import WayfarerCellPopup from "@/components/menus/wayfarer/WayfarerCellPopup.svelte";
+	import PopupContainer from "@/components/ui/popups/PopupContainer.svelte";
+	import { getWayfarerFortPopupProps } from "@/components/menus/wayfarer/WayfarerFortPopup.svelte";
+	import {
+		getWayfarerCellPopupProps,
+		nextGymCards
+	} from "@/components/menus/wayfarer/WayfarerCellPopup.svelte";
 	import WayfarerTitle from "@/components/menus/wayfarer/WayfarerTitle.svelte";
-	import { getWayfarerStyleId, setWayfarerStyle } from "@/lib/features/wayfarerMap.svelte";
+	import {
+		closeWayfarerPopup,
+		getWayfarerSelection,
+		getWayfarerStyleId,
+		setWayfarerStyle
+	} from "@/lib/features/wayfarerMap.svelte";
+	import { MapObjectType, type MapData } from "@/lib/mapObjects/mapObjectTypes";
 	import { closePopup } from "$lib/mapObjects/interact";
 
 	let map: maplibre.Map | undefined = $state(undefined);
@@ -27,34 +37,43 @@
 	});
 </script>
 
+{#snippet mapButtons()}
+	<Fabs
+		{map}
+		searchMode="wayfarer"
+		allowMapStyle
+		getStyleId={getWayfarerStyleId}
+		setStyle={setWayfarerStyle}
+	/>
+{/snippet}
+
+{#snippet cellMain(data: MapData)}
+	{@render nextGymCards(data, map)}
+{/snippet}
+
+{#snippet popup(alwaysExpanded: boolean)}
+	<PopupContainer
+		{alwaysExpanded}
+		data={getWayfarerSelection()}
+		resolveProps={(data) => {
+			if (data.type === MapObjectType.S2_CELL) return getWayfarerCellPopupProps(cellMain);
+			return getWayfarerFortPopupProps(data);
+		}}
+		onclose={closeWayfarerPopup}
+	/>
+{/snippet}
+
 {#if !isWebglSupported()}
 	<ErrorPageWebGl />
 {:else}
-	<MapMenuUi>
-		{#snippet desktopRight()}
-			<Fabs
-				{map}
-				searchMode="wayfarer"
-				allowMapStyle={true}
-				getStyleId={getWayfarerStyleId}
-				setStyle={setWayfarerStyle}
-			/>
-
-			<WayfarerFortPopup />
-			<WayfarerCellPopup />
+	<MapMenuUi desktopRight={mapButtons}>
+		{#snippet desktopRightSidebar()}
+			{@render popup(true)}
 		{/snippet}
 
 		{#snippet mobileBottom()}
-			<Fabs
-				{map}
-				searchMode="wayfarer"
-				allowMapStyle={true}
-				getStyleId={getWayfarerStyleId}
-				setStyle={setWayfarerStyle}
-			/>
-
-			<WayfarerFortPopup />
-			<WayfarerCellPopup />
+			{@render mapButtons()}
+			{@render popup(false)}
 		{/snippet}
 	</MapMenuUi>
 

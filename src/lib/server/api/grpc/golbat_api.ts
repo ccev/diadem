@@ -362,6 +362,7 @@ export interface Gym {
   description?: string | undefined;
   defenders_json?: string | undefined;
   rsvps_json?: string | undefined;
+  images_json?: string | undefined;
 }
 
 /** Mirrors decoder.ApiPokestopResult. */
@@ -420,6 +421,7 @@ export interface Pokestop {
   showcase_expiry?: number | undefined;
   showcase_rankings_json?: string | undefined;
   invasions?: Incident[] | undefined;
+  images_json?: string | undefined;
 }
 
 /** Mirrors decoder.ApiStationResult. */
@@ -4719,6 +4721,7 @@ function createBaseGym(): Gym {
     description: undefined,
     defenders_json: undefined,
     rsvps_json: undefined,
+    images_json: undefined,
   };
 }
 
@@ -4846,6 +4849,9 @@ export const Gym: MessageFns<Gym> = {
     }
     if (message.rsvps_json !== undefined) {
       writer.uint32(330).string(message.rsvps_json);
+    }
+    if (message.images_json !== undefined) {
+      writer.uint32(338).string(message.images_json);
     }
     return writer;
   },
@@ -5191,6 +5197,14 @@ export const Gym: MessageFns<Gym> = {
             message.rsvps_json = reader.string();
             continue;
           }
+          case 42: {
+            if (tag !== 338) {
+              break;
+            }
+
+            message.images_json = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -5374,6 +5388,11 @@ export const Gym: MessageFns<Gym> = {
         : isSet(object.rsvps_json)
         ? globalThis.String(object.rsvps_json)
         : undefined,
+      images_json: isSet(object.imagesJson)
+        ? globalThis.String(object.imagesJson)
+        : isSet(object.images_json)
+        ? globalThis.String(object.images_json)
+        : undefined,
     };
   },
 
@@ -5502,6 +5521,9 @@ export const Gym: MessageFns<Gym> = {
     if (message.rsvps_json !== undefined) {
       obj.rsvpsJson = message.rsvps_json;
     }
+    if (message.images_json !== undefined) {
+      obj.imagesJson = message.images_json;
+    }
     return obj;
   },
 
@@ -5551,6 +5573,7 @@ export const Gym: MessageFns<Gym> = {
     message.description = object.description ?? undefined;
     message.defenders_json = object.defenders_json ?? undefined;
     message.rsvps_json = object.rsvps_json ?? undefined;
+    message.images_json = object.images_json ?? undefined;
     return message;
   },
 };
@@ -5611,6 +5634,7 @@ function createBasePokestop(): Pokestop {
     showcase_expiry: undefined,
     showcase_rankings_json: undefined,
     invasions: [],
+    images_json: undefined,
   };
 }
 
@@ -5779,6 +5803,9 @@ export const Pokestop: MessageFns<Pokestop> = {
       for (const v of message.invasions) {
         Incident.encode(v!, writer.uint32(434).fork()).join();
       }
+    }
+    if (message.images_json !== undefined) {
+      writer.uint32(442).string(message.images_json);
     }
     return writer;
   },
@@ -6231,6 +6258,14 @@ export const Pokestop: MessageFns<Pokestop> = {
             }
             continue;
           }
+          case 55: {
+            if (tag !== 442) {
+              break;
+            }
+
+            message.images_json = reader.string();
+            continue;
+          }
         }
         if ((tag & 7) === 4 || tag === 0) {
           break;
@@ -6477,6 +6512,11 @@ export const Pokestop: MessageFns<Pokestop> = {
       invasions: globalThis.Array.isArray(object?.invasions)
         ? object.invasions.map((e: any) => Incident.fromJSON(e))
         : [],
+      images_json: isSet(object.imagesJson)
+        ? globalThis.String(object.imagesJson)
+        : isSet(object.images_json)
+        ? globalThis.String(object.images_json)
+        : undefined,
     };
   },
 
@@ -6644,6 +6684,9 @@ export const Pokestop: MessageFns<Pokestop> = {
     if (message.invasions?.length) {
       obj.invasions = message.invasions.map((e) => Incident.toJSON(e));
     }
+    if (message.images_json !== undefined) {
+      obj.imagesJson = message.images_json;
+    }
     return obj;
   },
 
@@ -6706,6 +6749,7 @@ export const Pokestop: MessageFns<Pokestop> = {
     message.showcase_expiry = object.showcase_expiry ?? undefined;
     message.showcase_rankings_json = object.showcase_rankings_json ?? undefined;
     message.invasions = object.invasions?.map((e) => Incident.fromPartial(e)) || [];
+    message.images_json = object.images_json ?? undefined;
     return message;
   },
 };

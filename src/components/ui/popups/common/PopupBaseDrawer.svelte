@@ -6,9 +6,7 @@
 	import { onDestroy, tick, untrack } from "svelte";
 	import { Drawer } from "$lib/drawer";
 	import { watch } from "runed";
-	import { closePopup } from "$lib/mapObjects/interact";
 	import { bindPopupDrawerSnapPoint } from "$lib/ui/popupDrawer.svelte";
-	import type { Coords } from "$lib/utils/coordinates";
 	import PopupBaseStatic, {
 		type MapObjectPopupProps
 	} from "@/components/ui/popups/common/PopupBaseStatic.svelte";
@@ -22,14 +20,14 @@
 
 	let {
 		open = $bindable(false),
-		coords,
 		props,
-		data
+		data,
+		onclose
 	}: {
 		open: boolean;
-		coords: Coords;
 		data: MapData | undefined;
 		props: MapObjectPopupProps | undefined;
+		onclose: () => void;
 	} = $props();
 
 	let initialSnapPoint: SnapPoint = $state("250px");
@@ -117,7 +115,7 @@
 <Drawer.Root
 	{open}
 	onOpenChange={(open) => {
-		if (!open) closePopup();
+		if (!open) onclose();
 	}}
 	modal={false}
 	disablePointerDismissal
@@ -132,7 +130,7 @@
 			>
 				<Drawer.Handle class="my-1" />
 				<Drawer.Content class="flex min-h-0 flex-1 flex-col">
-					<PopupBaseStatic {coords} {data} {props} onlyShowNavigationButton={snapPoint === 1} />
+					<PopupBaseStatic {data} {props} {onclose} onlyShowNavigationButton={snapPoint === 1} />
 				</Drawer.Content>
 			</Drawer.Popup>
 		</Drawer.Viewport>

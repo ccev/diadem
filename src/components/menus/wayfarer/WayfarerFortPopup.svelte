@@ -1,92 +1,68 @@
-<script lang="ts">
-	import { getClickedFort, setClickedFort } from "@/lib/features/wayfarerMap.svelte";
+<script module lang="ts">
+	import { MapObjectType, type MapData } from "@/lib/mapObjects/mapObjectTypes";
+	import type { GymData } from "@/lib/types/mapObjectData/gym";
+	import type { PokestopData } from "@/lib/types/mapObjectData/pokestop";
 	import { getIconGym, getIconPokestop } from "@/lib/services/uicons.svelte";
-	import { BadgeEuro, Clock, ClockAlert, MapPin, Search } from "@lucide/svelte";
-	import * as m from "@/lib/paraglide/messages";
-	import WayfarerBasePopup from "@/components/ui/popups/WayfarerBasePopup.svelte";
-	import { isFortOutdated } from "$lib/utils/gymUtils";
-	import { timestampToLocalTime } from "$lib/utils/timestampToLocalTime";
-	import Countdown from "@/components/utils/Countdown.svelte";
-	import IconValue from "@/components/ui/popups/common/IconValue.svelte";
+	import { getShareTitle } from "@/lib/features/shareTexts";
+	import { formattedCoordinates } from "@/lib/features/location.svelte";
+	import { getMapsUrl } from "@/lib/utils/mapUrl";
+	import { Coords } from "@/lib/utils/coordinates";
+	import { copyToClipboard, hasClipboardWrite } from "@/lib/utils/device";
+	import { Copy, Navigation } from "@lucide/svelte";
+	import { m } from "@/lib/paraglide/messages";
+	import type { MapObjectPopupProps } from "@/components/ui/popups/common/PopupBaseStatic.svelte";
+	import AboutFort from "@/components/ui/popups/common/AboutFort.svelte";
 	import FortImage from "@/components/ui/popups/common/FortImage.svelte";
+	import PopupButton from "@/components/ui/popups/common/PopupButton.svelte";
 
-	let data = $derived(getClickedFort());
+	export function getWayfarerFortPopupProps(data: MapData): MapObjectPopupProps | undefined {
+		if (data.type !== MapObjectType.GYM && data.type !== MapObjectType.POKESTOP) return;
+
+		const isGym = data.type === MapObjectType.GYM;
+		const fallbackTitle = isGym ? m.unknown_gym() : m.unknown_pokestop();
+		return {
+			type: isGym ? m.pogo_gym() : m.pogo_pokestop(),
+			title: data.name || fallbackTitle,
+			image,
+			main,
+			actions,
+			canShare: false
+		};
+	}
 </script>
 
-{#if data}
-	<WayfarerBasePopup
-		class="pb-2"
-		isExpanded={() => true}
-		canShare={false}
-		onclose={() => setClickedFort(undefined)}
-	>
-		{#snippet image()}
-			<FortImage
-				alt={data.name ?? m.pogo_pokestop()}
-				fortUrl={data.url}
-				fortIcon={data.type === "g" ? getIconGym({ team_id: 0 }) : getIconPokestop({})}
-				fortName={data.name}
-				fortDescription={data.description}
-			/>
-		{/snippet}
+{#snippet image(mapData: MapData)}
+	{@const data = mapData as GymData | PokestopData}
+	{@const isGym = data.type === MapObjectType.GYM}
+	{@const defaultName = isGym ? m.pogo_gym() : m.pogo_pokestop()}
+	<FortImage
+		alt={data.name || defaultName}
+		fortUrl={data.url}
+		fortIcon={isGym ? getIconGym(data) : getIconPokestop(data)}
+		images={data.images}
+	/>
+{/snippet}
 
-		{#snippet title()}
-			<div class="text-lg font-semibold tracking-tight">
-				<span>
-					{#if data.name}
-						{data.name}
-					{:else if data.type === "g"}
-						{m.unknown_gym()}
-					{:else if data.type === "p"}
-						{m.unknown_pokestop()}
-					{:else}
-						{m.unknown_poi()}
-					{/if}
-				</span>
-			</div>
-		{/snippet}
+{#snippet actions(data: MapData)}
+	{@const coords = new Coords(data.lat, data.lon)}
+	<div class="flex flex-wrap gap-2 px-4 pb-2 *:flex-1">
+		<PopupButton
+			variant="default"
+			Icon={Navigation}
+			label={m.popup_navigate()}
+			tag="a"
+			href={getMapsUrl(coords, getShareTitle(data))}
+			target="_blank"
+		/>
+		<PopupButton
+			Icon={Copy}
+			label={m.context_menu_copy_coordinates()}
+			disabled={!hasClipboardWrite()}
+			onclick={() => copyToClipboard(formattedCoordinates(data))}
+		/>
+	</div>
+{/snippet}
 
-		{#snippet content()}
-			{#if data.description}
-				<div class="flex mb-3">
-					<div class="w-0.5 my-1 bg-border shrink-0 ml-0.5 mr-2.5"></div>
-					<p>
-						{data.description}
-					</p>
-				</div>
-			{/if}
-
-			<IconValue Icon={MapPin}>
-				{#if data.type === "g"}
-					{m.is_a_gym()}
-				{:else if data.type === "p"}
-					{m.is_a_pokestop()}
-				{:else}
-					{m.not_in_game()}
-				{/if}
-			</IconValue>
-
-			{#if data.partner_id || data.sponsor_id}
-				<IconValue Icon={BadgeEuro}>
-					{m.wayfarer_sponsored()}
-				</IconValue>
-			{/if}
-
-			{#if data.updated}
-				<IconValue Icon={isFortOutdated(data.updated) ? ClockAlert : Clock}>
-					{m.last_seen()}: <b><Countdown expireTime={data.updated} /></b>
-					{#if isFortOutdated(data.updated)}
-						({m.outdated()})
-					{/if}
-				</IconValue>
-			{/if}
-
-			{#if data.first_seen_timestamp}
-				<IconValue Icon={Search}>
-					{m.first_seen()}:
-					<b>{timestampToLocalTime(data.first_seen_timestamp, { showDate: true })}</b>
-				</IconValue>
-			{/if}
-		{/snippet}
-	</WayfarerBasePopup>
-{/if}
+{#snippet main(data: MapData)}
+	<AboutFort fort={data as GymData | PokestopData} showWayfarerLink={false} />
+{/snippet}

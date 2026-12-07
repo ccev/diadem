@@ -1,23 +1,21 @@
 import { getMap } from "@/lib/map/map.svelte";
 import type { MapData } from "@/lib/mapObjects/mapObjectTypes";
 import { isMenuSidebar } from "$lib/utils/device";
-import type { PaddingOptions } from "maplibre-gl";
+import type { Map, PaddingOptions } from "maplibre-gl";
 
 type PopupOcclusion = { width: number } | { height: number };
 
 export type PopupVisibilityRequest = {
 	data: Pick<MapData, "lat" | "lon">;
 	bounds?: [number, number, number, number];
+	map?: Map;
 };
 
 let visibilityRequest: PopupVisibilityRequest | undefined = $state();
 let popupOcclusion: PopupOcclusion | undefined;
 
-export function requestPopupVisibilityCheck(
-	data: Pick<MapData, "lat" | "lon">,
-	bounds?: [number, number, number, number]
-) {
-	visibilityRequest = { data, bounds };
+export function requestPopupVisibilityCheck(request: PopupVisibilityRequest) {
+	visibilityRequest = request;
 }
 
 export function clearPopupVisibilityCheck() {
@@ -56,7 +54,7 @@ export function centerRequestedMapObjectIfPopupCovers(
 	if (request !== visibilityRequest) return;
 	const { data, bounds } = request;
 
-	const map = getMap();
+	const map = request.map ?? getMap();
 	if (!map) return;
 
 	if (bounds) {

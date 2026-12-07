@@ -3,6 +3,7 @@ import { type MapData, MapObjectType, type MinMapObject } from "@/lib/mapObjects
 import { buildSpatialFilter as defaultBuildSpatialFilter } from "@/lib/server/api/spatialFilter";
 import { query as dbQuery } from "@/lib/server/db/external/internalQuery";
 import type { FeaturePermissionContext, PermittedPolygon } from "@/lib/services/user/checkPerm";
+import { TTLCache } from "@isaacs/ttlcache";
 
 export type MapObjectResponse<T> = {
 	examined: number;
@@ -138,17 +139,22 @@ export abstract class DbMapObjectQuery<MapObject extends MapData, Filter> extend
 		return defaultBuildSpatialFilter(polygon, bounds, this.pointExpr);
 	}
 
-	protected buildSelectFrom(): string {
-		return `SELECT ${this.fields.join(",")} FROM ${this.table} ${this.joins}`;
+	protected async getSelectFields(): Promise<string[]> {
+		return this.fields;
+	}
+
+	protected buildSelectFrom(fields = this.fields): string {
+		return `SELECT ${fields.join(",")} FROM ${this.table} ${this.joins}`;
 	}
 
 	protected buildLimitedQuery(
 		whereSql: string,
 		values: unknown[],
-		actualLimit: number
+		actualLimit: number,
+		fields = this.fields
 	): { sql: string; values: unknown[] } {
 		return {
-			sql: this.buildSelectFrom() + whereSql + ` LIMIT ${actualLimit + 1}`,
+			sql: this.buildSelectFrom(fields) + whereSql + ` LIMIT ${actualLimit + 1}`,
 			values
 		};
 	}
@@ -176,7 +182,8 @@ export abstract class DbMapObjectQuery<MapObject extends MapData, Filter> extend
 		const actualLimit = Math.min(limit ?? this.limit, this.limit);
 
 		const whereSql = " WHERE " + whereClauses.join(" AND ");
-		const limitedQuery = this.buildLimitedQuery(whereSql, values, actualLimit);
+		const fields = await this.getSelectFields();
+		const limitedQuery = this.buildLimitedQuery(whereSql, values, actualLimit, fields);
 		const result = await this.executeQuery<MinMapObject<MapObject>[]>(
 			limitedQuery.sql,
 			limitedQuery.values
@@ -195,8 +202,36 @@ export abstract class DbMapObjectQuery<MapObject extends MapData, Filter> extend
 
 	async querySingle(id: string): Promise<MinMapObject<MapObject>[]> {
 		const whereClauses = [`${this.idColumn} = ?`, ...this.extraWhere];
-		const sql = this.buildSelectFrom() + " WHERE " + whereClauses.join(" AND ");
+		const fields = await this.getSelectFields();
+		const sql = this.buildSelectFrom(fields) + " WHERE " + whereClauses.join(" AND ");
 
 		return await this.executeQuery<MinMapObject<MapObject>[]>(sql, [id]);
 	}
+}
+
+const fortImageColumns = new TTLCache<"images", Promise<Set<string>>>({ ttl: 60_000 });
+
+export async function withFortImageColumn(
+	table: "gym" | "pokestop",
+	fields: string[],
+	fallbackColumn?: string
+) {
+	let lookup = fortImageColumns.get("images");
+	if (!lookup) {
+		// Older Golbat databases lack this column. Recheck so an upgrade is picked up.
+		lookup = dbQuery<{ table_name: string }[]>(`
+			SELECT TABLE_NAME AS table_name
+			FROM information_schema.COLUMNS
+			WHERE TABLE_SCHEMA = DATABASE()
+				AND TABLE_NAME IN ('gym', 'pokestop')
+				AND COLUMN_NAME = 'images'
+		`)
+			.then((rows) => new Set(rows.map(({ table_name }) => table_name)))
+			.catch(() => new Set<string>());
+		fortImageColumns.set("images", lookup);
+	}
+
+	const tablesWithImages = await lookup;
+	const column = tablesWithImages.has(table) ? `${table}.images AS raw_images` : fallbackColumn;
+	return column ? [...fields, column] : fields;
 }

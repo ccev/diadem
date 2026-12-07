@@ -1,4 +1,5 @@
 import type { Bounds } from "@/lib/mapObjects/mapBounds";
+import type { LatLon } from "@/lib/utils/coordinates";
 import { r1, s1, s2 } from "s2js";
 
 export function parseS2CellId(id: string, level?: number): bigint | undefined {
@@ -15,6 +16,12 @@ export function getS2CellCenter(id: bigint) {
 		lat: s1.angle.degrees(center.lat),
 		lon: s1.angle.degrees(center.lng)
 	};
+}
+
+export function getS2CellId({ lat, lon }: LatLon, level: number) {
+	const location = s2.LatLng.fromDegrees(lat, lon);
+	const leafCellId = s2.cellid.fromLatLng(location);
+	return s2.cellid.parent(leafCellId, level);
 }
 
 export function getS2CellsInBounds(

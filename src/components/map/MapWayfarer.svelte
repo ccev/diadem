@@ -2,6 +2,8 @@
 	import type * as maplibre from "maplibre-gl";
 	import { GeoJSON, FillLayer, LineLayer, CircleLayer, SymbolLayer } from "svelte-maplibre";
 	import type { ExpressionSpecification } from "maplibre-gl";
+	import { SELECTED_MAP_OBJECT_SCALE } from "@/lib/constants";
+	import { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
 	import {
 		MapSourceId,
 		WayfarerLayerId,
@@ -14,7 +16,9 @@
 		generateWayfarerData,
 		wayfarerMapClickHandler,
 		getWayfarerColors,
+		getWayfarerSelection,
 		WAYFARER_CELLS_14_MIN_ZOOM,
+		WAYFARER_CELLS_17_MIN_ZOOM,
 		WAYFARER_DIAMOND_WHITE_ID,
 		WAYFARER_DIAMOND_PINK_ID,
 		WAYFARER_FORTS_MIN_ZOOM,
@@ -23,15 +27,11 @@
 	} from "@/lib/features/wayfarerMap.svelte";
 	import MapCommon from "@/components/map/MapCommon.svelte";
 	import MarkerCurrentLocation from "@/components/map/MarkerCurrentLocation.svelte";
-	import {
-		getInitialMapPositionMain,
-		getMapPositionFromUrlParams
-	} from "$lib/map/mapPositionParams.svelte";
-	import { getConfig } from "@/lib/services/config/config";
+	import { getInitialMapPositionMain } from "$lib/map/mapPositionParams.svelte";
 	import { getUserSettings, updateMapPosition } from "@/lib/services/userSettings.svelte";
 	import { Coords } from "@/lib/utils/coordinates";
+	import { getS2CellsInBounds } from "@/lib/utils/s2";
 	import type { FeatureCollection, Point, Polygon } from "geojson";
-	import { getMapStyle } from "@/lib/utils/mapStyle";
 
 	let {
 		map = $bindable()
@@ -40,6 +40,24 @@
 	} = $props();
 
 	const mapPosition = getInitialMapPositionMain();
+
+	const selectedFortFeatureId = $derived.by(() => {
+		const selected = getWayfarerSelection();
+		if (selected?.type === MapObjectType.POKESTOP) return `p-${selected.id}`;
+		if (selected?.type === MapObjectType.GYM) return `g-${selected.id}`;
+		return "";
+	});
+	const isSelectedFort: ExpressionSpecification = $derived([
+		"==",
+		["get", "id"],
+		selectedFortFeatureId
+	]);
+	const fortScale: ExpressionSpecification = $derived([
+		"case",
+		isSelectedFort,
+		SELECTED_MAP_OBJECT_SCALE,
+		1
+	]);
 
 	let fortData: FeatureCollection<Point> = $state(featureCollectionEmpty());
 	let cells14Data: FeatureCollection<Polygon> = $state(featureCollectionEmpty());
@@ -83,47 +101,35 @@
 		}
 	}
 
-	async function updateWayfarerData(m: maplibre.Map) {
-		const zoom = m.getZoom();
-		const b = m.getBounds();
+	async function updateWayfarerData(map: maplibre.Map) {
+		const zoom = map.getZoom();
+		const mapBounds = map.getBounds();
 		const bounds = {
-			minLat: b.getSouth(),
-			maxLat: b.getNorth(),
-			minLon: b.getWest(),
-			maxLon: b.getEast()
+			minLat: mapBounds.getSouth(),
+			maxLat: mapBounds.getNorth(),
+			minLon: mapBounds.getWest(),
+			maxLon: mapBounds.getEast()
 		};
 
-		// Always fetch when L14 cells are visible. Use countsOnly when forts shouldn't be rendered.
-		if (zoom >= WAYFARER_CELLS_14_MIN_ZOOM) {
-			const initialData = generateWayfarerData(bounds, zoom);
-			if (initialData && initialData.cellIds.length > 0) {
-				const countsOnly = zoom < WAYFARER_FORTS_MIN_ZOOM;
-				await fetchWayfarerForts(initialData.cellIds, countsOnly);
-			}
+		const l14Cells =
+			zoom >= WAYFARER_CELLS_14_MIN_ZOOM ? getS2CellsInBounds(bounds, 14) : undefined;
+		const showForts = zoom >= WAYFARER_FORTS_MIN_ZOOM;
+		if (l14Cells?.length) {
+			const cellIds = l14Cells.map((cellId) => cellId.toString());
+			const nextGymsOnly = !showForts;
+			await fetchWayfarerForts(cellIds, nextGymsOnly);
 		}
 
-		// Regenerate cell GeoJSON with the fresh counts from the server.
-		const data = generateWayfarerData(bounds, zoom);
-		if (data) {
-			cells14Data = data.cells14;
-			cells17Data = data.cells17;
-			labelsData = data.labels;
-		} else {
-			cells14Data = featureCollectionEmpty();
-			cells17Data = featureCollectionEmpty();
-			labelsData = featureCollectionEmpty();
-		}
+		const { cells14, cells17, labels } = generateWayfarerData(bounds, zoom, l14Cells);
+		cells14Data = cells14;
+		cells17Data = cells17;
+		labelsData = zoom >= WAYFARER_LABELS_MIN_ZOOM ? labels : featureCollectionEmpty();
+		fortData = showForts ? generateFortGeoJSON() : featureCollectionEmpty();
 
-		fortData = zoom >= WAYFARER_FORTS_MIN_ZOOM ? generateFortGeoJSON() : featureCollectionEmpty();
-
-		if (zoom < WAYFARER_LABELS_MIN_ZOOM) {
-			labelsData = featureCollectionEmpty();
-		}
-
-		updateMapGeojsonSource(m, MapSourceId.WAYFARER_FORTS, fortData);
-		updateMapGeojsonSource(m, MapSourceId.WAYFARER_CELLS_14, cells14Data);
-		updateMapGeojsonSource(m, MapSourceId.WAYFARER_CELLS_17, cells17Data);
-		updateMapGeojsonSource(m, MapSourceId.WAYFARER_CELL_LABELS, labelsData);
+		updateMapGeojsonSource(map, MapSourceId.WAYFARER_FORTS, fortData);
+		updateMapGeojsonSource(map, MapSourceId.WAYFARER_CELLS_14, cells14Data);
+		updateMapGeojsonSource(map, MapSourceId.WAYFARER_CELLS_17, cells17Data);
+		updateMapGeojsonSource(map, MapSourceId.WAYFARER_CELL_LABELS, labelsData);
 	}
 </script>
 
@@ -226,7 +232,7 @@
 			id={WayfarerLayerId.FORT_CIRCLES}
 			filter={["==", ["get", "fortType"], "p"] as ExpressionSpecification}
 			paint={{
-				"circle-radius": 5,
+				"circle-radius": ["*", 5, fortScale],
 				"circle-color": ["get", "circleColor"],
 				"circle-stroke-color": ["get", "circleStrokeColor"],
 				"circle-stroke-width": 1.5
@@ -238,9 +244,33 @@
 			filter={["==", ["get", "fortType"], "g"] as ExpressionSpecification}
 			layout={{
 				"icon-image": ["get", "iconImage"],
-				"icon-size": 0.5,
+				"icon-size": ["*", 0.5, fortScale],
 				"icon-allow-overlap": true,
 				"icon-ignore-placement": true
+			}}
+			hoverCursor="pointer"
+		/>
+		<SymbolLayer
+			id={WayfarerLayerId.FORT_PHOTO_SCORES}
+			minzoom={WAYFARER_CELLS_17_MIN_ZOOM}
+			filter={["has", "photoScore"] as ExpressionSpecification}
+			layout={{
+				"text-field": ["to-string", ["get", "photoScore"]],
+				"text-size": 13,
+				"text-anchor": "bottom",
+				"text-offset": [
+					"case",
+					isSelectedFort,
+					["literal", [0, -0.5 * SELECTED_MAP_OBJECT_SCALE]],
+					["literal", [0, -0.5]]
+				],
+				"text-allow-overlap": true,
+				"text-ignore-placement": true
+			}}
+			paint={{
+				"text-color": ["get", "labelText"],
+				"text-halo-color": ["get", "circleStrokeColor"],
+				"text-halo-width": 1.5
 			}}
 			hoverCursor="pointer"
 		/>

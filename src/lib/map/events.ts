@@ -11,13 +11,7 @@ import { getMapObjects } from "@/lib/mapObjects/mapObjectsState.svelte";
 import { updateAllMapObjects } from "@/lib/mapObjects/updateMapObject";
 import { resetSearchedLocation } from "@/lib/services/search.svelte";
 import { getUserSettings, updateMapPosition } from "@/lib/services/userSettings.svelte.js";
-import {
-	clearPressTimer,
-	resetMapPress,
-	longPressDuration,
-	onLocationContext,
-	pressTimer
-} from "@/lib/map/locationEvents";
+import { clearPressTimer } from "@/lib/map/locationEvents";
 import { closeQuickActions } from "@/lib/ui/quickActions.svelte";
 import type * as maplibre from "maplibre-gl";
 import { tick } from "svelte";
@@ -35,12 +29,6 @@ export async function onMapMoveEnd() {
 		getUserSettings().mapPosition.center = map.getCenter();
 		updateMapPosition();
 	}
-}
-
-export function onTouchStart(e: maplibre.MapTouchEvent) {
-	resetMapPress();
-	if (e.originalEvent.touches.length !== 1) return;
-	pressTimer.push(setTimeout(() => onLocationContext(e), longPressDuration));
 }
 
 export async function onMapMoveStart() {
