@@ -1,27 +1,30 @@
-import { getSitemapPages, sitemapPath } from "@/lib/server/sitemap";
+import { getDisallowedPaths, getSitemapPages, sitemapPath } from "@/lib/server/seo";
 import { getClientConfig } from "@/lib/services/config/config.server";
-import { getDisallowedPaths } from "@/lib/utils/disallowedPaths";
 import { getSeoOrigin, resolveDefaultLocale } from "@/lib/utils/localePaths";
 import type { RequestHandler } from "./$types";
 
 export const GET: RequestHandler = ({ url }) => {
-	const general = getClientConfig().general;
+	const { general } = getClientConfig();
+	const lines = ["User-agent: *"];
 
-	let options: string[];
-
-	if (general.allowCrawlers) {
-		const defaultLocale = resolveDefaultLocale(general.defaultLocale);
-		const disallowedPaths = getDisallowedPaths(general.disallowedPaths);
-		options = ["User-agent: *", ...disallowedPaths.map((path) => `Disallow: ${path}`)];
-		if (getSitemapPages(disallowedPaths, defaultLocale).length) {
-			const sitemapUrl = new URL(sitemapPath, getSeoOrigin(general.url, url.origin));
-			options.push("", `Sitemap: ${sitemapUrl.href}`);
-		}
+	if (!general.allowCrawlers) {
+		lines.push("Disallow: /");
 	} else {
-		options = ["User-agent: *", "Disallow: /"];
+		const disallowedPaths = getDisallowedPaths(general.disallowedPaths);
+		for (const path of disallowedPaths) {
+			lines.push(`Disallow: ${path}`);
+		}
+
+		const defaultLocale = resolveDefaultLocale(general.defaultLocale);
+		const pages = getSitemapPages(disallowedPaths, defaultLocale);
+		if (pages.length > 0) {
+			const origin = getSeoOrigin(general.url, url.origin);
+			const sitemapUrl = new URL(sitemapPath, origin);
+			lines.push("", `Sitemap: ${sitemapUrl.href}`);
+		}
 	}
 
-	return new Response(options.join("\n"), {
+	return new Response(lines.join("\n"), {
 		headers: { "Content-Type": "text/plain; charset=utf-8" }
 	});
 };

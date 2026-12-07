@@ -13,18 +13,16 @@ import { getEveryonePerms, updatePermissions } from "@/lib/server/auth/permissio
 import type { User } from "@/lib/server/db/internal/schema";
 import { PERMISSION_UPDATE_INTERVAL } from "@/lib/constants";
 import type { Perms } from "@/lib/utils/features";
-import { getServerAsyncLocalStorage, locales } from "@/lib/paraglide/runtime";
+import { getServerAsyncLocalStorage, type Locale } from "@/lib/paraglide/runtime";
 import { paraglideMiddleware } from "@/lib/paraglide/server";
 import { sequence } from "@sveltejs/kit/hooks";
 import { setServerLoggerFactory } from "@/lib/utils/logger";
 import { getServerLogger } from "@/lib/server/logging";
 import { getClientConfig } from "@/lib/services/config/config.server";
 import { setConfig } from "@/lib/services/config/config";
-import { getDisallowedPaths, isDisallowedPath } from "@/lib/utils/disallowedPaths";
+import { addSeoMetadata, sitemapPath } from "@/lib/server/seo";
 import {
 	getLegacyShareRedirect,
-	getSeoOrigin,
-	localizePath,
 	resolveDefaultLocale,
 	splitLocalePath
 } from "@/lib/utils/localePaths";
@@ -46,22 +44,31 @@ const handleLegacyShareLinks: Handle = ({ event, resolve }) => {
 
 const handleLocale: Handle = ({ event, resolve }) =>
 	paraglideMiddleware(event.request, ({ locale }) => {
-		const seoLocale = isSeoRoute(event.route.id)
-			? (splitLocalePath(event.url.pathname).locale ??
-				resolveDefaultLocale(getClientConfig().general.defaultLocale))
-			: undefined;
+		// Public pages and thumbnails use the locale in the URL or the instance default.
+		let seoLocale: Locale | undefined;
+		if (isSeoRoute(event.route.id)) {
+			const { locale: urlLocale } = splitLocalePath(event.url.pathname);
+			seoLocale = urlLocale ?? resolveDefaultLocale(getClientConfig().general.defaultLocale);
+		}
+
+		const pageLocale = seoLocale ?? locale;
 		const render = () =>
 			resolve(event, {
-				transformPageChunk: ({ html }) => html.replace("%lang%", seoLocale ?? locale)
+				transformPageChunk: ({ html }) => {
+					if (html.includes("</head>")) {
+						const { general } = getClientConfig();
+						html = addSeoMetadata(html, event.url, seoLocale, general);
+					}
+					return html.replace("%lang%", pageLocale);
+				}
 			});
+		if (!seoLocale) return render();
 
-		// Public pages and thumbnails use their URL's locale in server-rendered content.
 		const storage = getServerAsyncLocalStorage();
 		const context = storage?.getStore();
-		if (seoLocale && storage && context) {
-			return storage.run({ ...context, locale: seoLocale }, render);
-		}
-		return render();
+		if (!storage || !context) return render();
+
+		return storage.run({ ...context, locale: seoLocale }, render);
 	});
 
 const permissionCache: TTLCache<string, Perms> = new TTLCache({
@@ -77,7 +84,7 @@ const publicRoutes = new Set([
 	"/api/koji",
 	"/api/stats",
 	"/robots.txt",
-	"/sitemap.xml"
+	sitemapPath
 ]);
 
 function isPublicRoute(pathname: string) {
@@ -183,89 +190,4 @@ export const init: ServerInit = async () => {
 	await initDiadem();
 };
 
-const handleSeo: Handle = async ({ event, resolve }) => {
-	return resolve(event, {
-		transformPageChunk: ({ html }) => {
-			if (!html.includes("</head>")) return html;
-			const general = getClientConfig().general;
-			const defaultLocale = resolveDefaultLocale(general.defaultLocale);
-			const isPublicPage = isSeoRoute(event.route.id);
-			const pathname = event.url.pathname;
-			const { path, locale: seoLocale } = splitLocalePath(pathname);
-			const canonicalPath = isPublicPage
-				? localizePath(path, seoLocale ?? defaultLocale, defaultLocale)
-				: pathname;
-			const disallowedPaths = getDisallowedPaths(general.disallowedPaths);
-			const isNonindexPath =
-				isDisallowedPath(canonicalPath, disallowedPaths) ||
-				(canonicalPath !== pathname && isDisallowedPath(pathname, disallowedPaths));
-			const origin = getSeoOrigin(general.url, event.url.origin);
-			const metaTags: string[] = [];
-
-			const addMeta = (identifier: string, tag: string) => {
-				if (!html.includes(identifier)) metaTags.push(tag);
-			};
-
-			if (!general.allowCrawlers) {
-				addMeta('name="robots"', '<meta name="robots" content="noindex, nofollow">');
-			} else if (isNonindexPath) {
-				addMeta('name="robots"', '<meta name="robots" content="noindex, follow">');
-			} else {
-				addMeta('name="robots"', '<meta name="robots" content="index, follow">');
-			}
-
-			const description = escapeHtml(general.description ?? "");
-			if (description) {
-				addMeta('name="description"', `<meta name="description" content="${description}">`);
-				addMeta(
-					'property="og:description"',
-					`<meta property="og:description" content="${description}">`
-				);
-				addMeta(
-					'name="twitter:description"',
-					`<meta name="twitter:description" content="${description}">`
-				);
-			}
-			if (isPublicPage) {
-				const canonical = escapeHtml(new URL(canonicalPath, origin).href);
-				addMeta('rel="canonical"', `<link rel="canonical" href="${canonical}">`);
-				addMeta('property="og:url"', `<meta property="og:url" content="${canonical}">`);
-
-				if (general.allowCrawlers && !isNonindexPath) {
-					for (const locale of locales) {
-						const alternatePath = localizePath(path, locale, defaultLocale);
-						if (isDisallowedPath(alternatePath, disallowedPaths)) continue;
-						const href = escapeHtml(new URL(alternatePath, origin).href);
-						metaTags.push(`<link rel="alternate" hreflang="${locale}" href="${href}">`);
-						if (locale === defaultLocale) {
-							metaTags.push(`<link rel="alternate" hreflang="x-default" href="${href}">`);
-						}
-					}
-				}
-			}
-			if (general.image || isPublicPage) {
-				const image = escapeHtml(general.image || new URL("/thumbnail.png", origin).href);
-				addMeta('property="og:image"', `<meta property="og:image" content="${image}">`);
-				addMeta('name="twitter:image:src"', `<meta name="twitter:image:src" content="${image}">`);
-				addMeta('name="twitter:card"', '<meta name="twitter:card" content="summary_large_image">');
-			}
-
-			const mapName = escapeHtml(general.mapName);
-			if (!/<title(?:\s|>)/.test(html)) metaTags.push(`<title>${mapName}</title>`);
-			addMeta('property="og:title"', `<meta property="og:title" content="${mapName}">`);
-			addMeta('name="twitter:title"', `<meta name="twitter:title" content="${mapName}">`);
-			addMeta('property="og:site_name"', `<meta property="og:site_name" content="${mapName}">`);
-			addMeta('name="twitter:site"', `<meta name="twitter:site" content="${mapName}">`);
-			addMeta('property="og:type"', '<meta property="og:type" content="website">');
-
-			if (metaTags.length === 0) return html;
-			return html.replace("</head>", metaTags.join("\n") + "\n</head>");
-		}
-	});
-};
-
-function escapeHtml(value: string): string {
-	return value.replaceAll("&", "&amp;").replaceAll('"', "&quot;").replaceAll("<", "&lt;");
-}
-
-export const handle: Handle = sequence(handleLegacyShareLinks, handleAuth, handleLocale, handleSeo);
+export const handle: Handle = sequence(handleLegacyShareLinks, handleAuth, handleLocale);

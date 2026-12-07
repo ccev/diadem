@@ -12,13 +12,9 @@
 </script>
 
 {#if !browser && data && data.title}
-	<Metadata
-		title={data.title}
-		image={new URL(
-			`${page.url.pathname}/thumbnail.png`,
-			getSeoOrigin(getConfig().general.url, page.url.origin)
-		).href}
-	/>
+	{const origin = getSeoOrigin(getConfig().general.url, page.url.origin)}
+	{const thumbnailUrl = new URL(`${page.url.pathname}/thumbnail.png`, origin)}
+	<Metadata title={data.title} image={thumbnailUrl.href} />
 {/if}
 
 <RedirectFlash goal={mAny("pogo_" + data.type)} />

@@ -11,7 +11,7 @@ import {
 	hasClipboardWrite
 } from "@/lib/utils/device";
 import { m } from "@/lib/paraglide/messages";
-import { getShareUrl } from "@/lib/utils/shareUrl";
+import { getShareUrl } from "@/lib/utils/localePaths";
 import { Copy, Link, Share2 } from "@lucide/svelte";
 import { openQuickActions } from "@/lib/ui/quickActions.svelte";
 import { getPrimaryPopupActions } from "@/lib/ui/primaryPopupActions";

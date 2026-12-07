@@ -14,14 +14,16 @@ const config = vi.hoisted(() => ({
 vi.mock("@/lib/services/config/config.server", () => ({ getClientConfig: () => config }));
 
 const origin = "https://map.example";
-const sitemap = () =>
-	getSitemap({ url: new URL("https://internal.example/sitemap.xml") } as Parameters<
-		typeof getSitemap
-	>[0]);
-const robots = () =>
-	getRobots({ url: new URL("https://internal.example/robots.txt") } as Parameters<
-		typeof getRobots
-	>[0]);
+
+const sitemap = () => {
+	const url = new URL("https://internal.example/sitemap.xml");
+	return getSitemap({ url } as Parameters<typeof getSitemap>[0]);
+};
+
+const robots = () => {
+	const url = new URL("https://internal.example/robots.txt");
+	return getRobots({ url } as Parameters<typeof getRobots>[0]);
+};
 
 beforeEach(() => {
 	config.general = { allowCrawlers: true, defaultLocale: "en", url: origin };
@@ -50,27 +52,32 @@ it.each(["en", "de"] as const)(
 				expect(entry).toContain(`hreflang="x-default" href="${origin + path}"`);
 			}
 		}
-		expect(await (await robots()).text()).toContain(`Sitemap: ${origin}/sitemap.xml`);
+		const robotsResponse = await robots();
+		expect(await robotsResponse.text()).toContain(`Sitemap: ${origin}/sitemap.xml`);
 	}
 );
 
 it("omits blocked locales from both entries and alternate links", async () => {
 	config.general.disallowedPaths = ["/de/wayfarer", "/pl$"];
-	const xml = await (await sitemap()).text();
+	const sitemapResponse = await sitemap();
+	const xml = await sitemapResponse.text();
 	expect(xml).not.toContain(`${origin}/de/wayfarer`);
 	expect(xml).not.toContain(`"${origin}/pl"`);
 	expect(xml).not.toContain(`<loc>${origin}/pl</loc>`);
 	expect(xml).toContain(`<loc>${origin}/de</loc>`);
 	expect(xml).toContain(`<loc>${origin}/pl/wayfarer</loc>`);
-	const robotsText = await (await robots()).text();
+	const robotsResponse = await robots();
+	const robotsText = await robotsResponse.text();
 	expect(robotsText).toContain("Disallow: /de/wayfarer");
 	expect(robotsText).toContain("Disallow: /pl$");
 });
 
 it("uses the request origin if the public URL is not configured", async () => {
 	config.general.url = undefined;
-	expect(await (await sitemap()).text()).toContain("<loc>https://internal.example/de</loc>");
-	expect(await (await robots()).text()).toContain("Sitemap: https://internal.example/sitemap.xml");
+	const sitemapResponse = await sitemap();
+	const robotsResponse = await robots();
+	expect(await sitemapResponse.text()).toContain("<loc>https://internal.example/de</loc>");
+	expect(await robotsResponse.text()).toContain("Sitemap: https://internal.example/sitemap.xml");
 });
 
 it.each([["/"], ["/*"], ["/sitemap.xml"], ["/$", "/wayfarer"]])(
@@ -78,12 +85,14 @@ it.each([["/"], ["/*"], ["/sitemap.xml"], ["/$", "/wayfarer"]])(
 	async (...rules) => {
 		config.general.disallowedPaths = rules;
 		expect((await sitemap()).status).toBe(404);
-		expect(await (await robots()).text()).not.toContain("Sitemap:");
+		const robotsResponse = await robots();
+		expect(await robotsResponse.text()).not.toContain("Sitemap:");
 	}
 );
 
 it("does not expose or advertise the sitemap when crawling is disabled", async () => {
 	config.general.allowCrawlers = false;
 	expect((await sitemap()).status).toBe(404);
-	expect(await (await robots()).text()).toBe("User-agent: *\nDisallow: /");
+	const robotsResponse = await robots();
+	expect(await robotsResponse.text()).toBe("User-agent: *\nDisallow: /");
 });

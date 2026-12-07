@@ -25,7 +25,7 @@
 	import Button from "@/components/ui/input/Button.svelte";
 	import { Copy, Navigation, Share2, X } from "@lucide/svelte";
 	import { closePopup, getCurrentPath } from "$lib/mapObjects/interact";
-	import { getShareUrl } from "$lib/utils/shareUrl";
+	import { getShareUrl } from "$lib/utils/localePaths";
 	import { getMapsUrl } from "$lib/utils/mapUrl";
 	import { Coords } from "$lib/utils/coordinates";
 	import { getShareTitle } from "$lib/features/shareTexts";
@@ -44,6 +44,11 @@
 	} = $props();
 
 	useMetadata(() => ({ title: props ? props.title : undefined }));
+
+	function getPopupShareUrl() {
+		const path = getCurrentPath({ data });
+		return getShareUrl(path);
+	}
 </script>
 
 <div class="relative flex shrink-0 gap-6 px-4 pr-24">
@@ -60,13 +65,13 @@
 	{/if}
 
 	<div class="absolute right-2 top-2 flex gap-3">
-		{#if canNativeShare({ url: getShareUrl(getCurrentPath({ data })) })}
+		{#if canNativeShare({ url: getPopupShareUrl() })}
 			<Button
 				variant="ghost"
 				size=""
 				class="rounded-full p-2 size-9 bg-accent/50"
 				title={m.popup_share()}
-				onclick={() => backupShareUrl(getShareUrl(getCurrentPath({ data })))}
+				onclick={() => backupShareUrl(getPopupShareUrl())}
 			>
 				<Share2 class="size-3.5" />
 			</Button>
@@ -76,7 +81,7 @@
 				size=""
 				class="rounded-full p-2 size-9 bg-accent/50"
 				title={m.copy_link()}
-				onclick={() => copyToClipboard(getShareUrl(getCurrentPath({ data })))}
+				onclick={() => copyToClipboard(getPopupShareUrl())}
 			>
 				<Copy class="size-3.5" />
 			</Button>

@@ -1,4 +1,6 @@
-import { describe, expect, it } from "vitest";
+import { afterEach, describe, expect, it, vi } from "vitest";
+import { localStorageKey } from "@/lib/paraglide/runtime";
+import type { ClientConfig } from "@/lib/services/config/configTypes";
 import {
 	getLegacyShareRedirect,
 	getSeoOrigin,
@@ -6,6 +8,8 @@ import {
 	resolveDefaultLocale,
 	splitLocalePath
 } from "./localePaths";
+
+vi.mock("@/lib/native/runtime", () => ({ getRootOrigin: () => "https://map.example" }));
 
 describe("localized share paths", () => {
 	it.each([
@@ -51,6 +55,38 @@ describe("localized share paths", () => {
 			"https://map.example/en/map"
 		);
 	});
+});
+
+describe("localized share URLs", () => {
+	afterEach(() => vi.unstubAllGlobals());
+
+	it.each([
+		["es", ["de-DE"], "en", "es", "/es/map"],
+		[null, ["pl-PL"], "en", "pl", "/pl/map"],
+		[null, ["ja-JP"], "en", "en", "/map"],
+		[null, ["ja-JP"], "de", "en", "/en/map"],
+		["de", ["en"], "de", "de", "/map"]
+	])(
+		"uses the UI locale for a German URL (saved: %s, browser: %j, default: %s)",
+		async (savedLocale, languages, defaultLocale, expectedLocale, expectedPath) => {
+			vi.resetModules();
+			vi.stubGlobal("window", { location: new URL("https://map.example/de/map") });
+			vi.stubGlobal("navigator", { languages });
+			vi.stubGlobal("localStorage", {
+				getItem: (key: string) => (key === localStorageKey ? savedLocale : null),
+				setItem: vi.fn()
+			});
+			const { getLocale } = await import("@/lib/paraglide/runtime");
+			const { setConfig } = await import("@/lib/services/config/config");
+			const { getShareUrl } = await import("./localePaths");
+			setConfig({ general: { defaultLocale } } as ClientConfig);
+
+			expect(getLocale()).toBe(expectedLocale);
+			expect(getShareUrl("/de/map?lat=50&lon=8#point")).toBe(
+				`https://map.example${expectedPath}?lat=50&lon=8#point`
+			);
+		}
+	);
 });
 
 it("falls back to the base locale if the configured locale is missing or unsupported", () => {

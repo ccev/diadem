@@ -9,7 +9,7 @@
 		type SelectedFiltersetData,
 		setCurrentSelectedFilterset,
 		deleteCurrentSelectedFilterset,
-		getCurrentSelectedFiltersetEncoded,
+		getCurrentFiltersetShareUrl,
 		toggleFilterset
 	} from "@/lib/features/filters/filtersetPageData.svelte";
 	import {
@@ -26,7 +26,6 @@
 	import { setActiveSearch } from "@/lib/features/activeSearch.svelte";
 	import { closeMenu } from "@/lib/ui/menus.svelte";
 	import { backupShareUrl } from "@/lib/utils/device";
-	import { getShareUrl } from "@/lib/utils/shareUrl";
 
 	let {
 		filter,
@@ -88,10 +87,7 @@
 				Icon: Share2,
 				onclick: () => {
 					setCurrentSelectedFilterset(majorCategory, subCategory, filter, true);
-					const path = subCategory ? `${majorCategory}/${subCategory}` : majorCategory;
-					void backupShareUrl(
-						getShareUrl(`/filter/${path}/${getCurrentSelectedFiltersetEncoded()}`)
-					);
+					backupShareUrl(getCurrentFiltersetShareUrl());
 				}
 			},
 			{

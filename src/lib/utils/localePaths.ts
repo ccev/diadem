@@ -1,4 +1,6 @@
-import { baseLocale, isLocale, type Locale } from "@/lib/paraglide/runtime";
+import { getRootOrigin } from "@/lib/native/runtime";
+import { baseLocale, getLocale, isLocale, type Locale } from "@/lib/paraglide/runtime";
+import { getConfig } from "@/lib/services/config/config";
 
 export const localizedPagePaths = ["/", "/map", "/coverage", "/wayfarer"] as const;
 
@@ -7,13 +9,15 @@ export function resolveDefaultLocale(configuredLocale: unknown): Locale {
 }
 
 export function splitLocalePath(pathname: string): { path: string; locale?: Locale } {
-	const prefix = /^\/([^/]+)/.exec(pathname)?.[1];
-	if (!prefix) return { path: pathname };
+	const encodedPrefix = /^\/([^/]+)/.exec(pathname)?.[1];
+	if (!encodedPrefix) return { path: pathname };
+
 	// SvelteKit matches decoded segments, while URL.pathname keeps their original encoding.
 	try {
-		const locale = decodeURIComponent(prefix);
+		const locale = decodeURIComponent(encodedPrefix);
 		if (isLocale(locale)) {
-			return { path: pathname.slice(prefix.length + 1) || "/", locale };
+			const path = pathname.slice(encodedPrefix.length + 1) || "/";
+			return { path, locale };
 		}
 	} catch {
 		// An invalid escape can't be a supported locale.
@@ -31,16 +35,24 @@ export function localizePath(pathname: string, locale: Locale, defaultLocale: Lo
 	return `/${locale}${path === "/" ? "" : path}`;
 }
 
+export function getShareUrl(path: string): string {
+	const url = new URL(path, getRootOrigin());
+	const defaultLocale = resolveDefaultLocale(getConfig()?.general?.defaultLocale);
+	url.pathname = localizePath(url.pathname, getLocale(), defaultLocale);
+	url.searchParams.delete("lang");
+	return url.href;
+}
+
 export function getLegacyShareRedirect(url: URL, defaultLocale: Locale): URL | undefined {
 	const lang = url.searchParams.get("lang");
 	if (lang === null) return;
+
+	const { locale: urlLocale } = splitLocalePath(url.pathname);
+	const legacyLocale = isLocale(lang) ? lang : defaultLocale;
+	const locale = urlLocale ?? legacyLocale;
+
 	const target = new URL(url);
-	const { locale } = splitLocalePath(url.pathname);
-	target.pathname = localizePath(
-		url.pathname,
-		locale ?? (isLocale(lang) ? lang : defaultLocale),
-		defaultLocale
-	);
+	target.pathname = localizePath(url.pathname, locale, defaultLocale);
 	target.searchParams.delete("lang");
 	return target;
 }

@@ -15,7 +15,7 @@
 		copyToClipboard,
 		hasClipboardWrite
 	} from "@/lib/utils/device";
-	import { getShareUrl } from "@/lib/utils/shareUrl";
+	import { getShareUrl } from "@/lib/utils/localePaths";
 	import * as m from "@/lib/paraglide/messages";
 
 	let {
@@ -45,19 +45,23 @@
 		onclose?: () => void;
 		class?: string;
 	} = $props();
+
+	function getPopupShareUrl() {
+		return getShareUrl(getCurrentPath());
+	}
 </script>
 
 <div class="w-full max-w-120 z-10" style="pointer-events: all" transition:slide={{ duration: 50 }}>
 	<Card class="h-full relative overflow-hidden pt-4 mx-2 {class_}">
 		<div class="absolute right-2 top-3 flex gap-1.5">
 			{#if canShare}
-				{#if canNativeShare({ url: getShareUrl(getCurrentPath()) })}
+				{#if canNativeShare({ url: getPopupShareUrl() })}
 					<Button
 						variant="ghost"
 						size=""
 						class="rounded-full size-8 p-2"
 						title={m.popup_share()}
-						onclick={() => backupShareUrl(getShareUrl(getCurrentPath()))}
+						onclick={() => backupShareUrl(getPopupShareUrl())}
 					>
 						<Share2 class="size-3.5" />
 					</Button>
@@ -67,7 +71,7 @@
 						size=""
 						class="rounded-full size-8 p-2"
 						title={m.copy_link()}
-						onclick={() => copyToClipboard(getShareUrl(getCurrentPath()))}
+						onclick={() => copyToClipboard(getPopupShareUrl())}
 					>
 						<Copy class="size-3.5" />
 					</Button>
