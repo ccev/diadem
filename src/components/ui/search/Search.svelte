@@ -1,5 +1,5 @@
 <script lang="ts">
-	import { onMount } from "svelte";
+	import { watch } from "runed";
 	import { MapPin, Nut, Search, Spotlight, Squirrel, X } from "@lucide/svelte";
 	import * as m from "@/lib/paraglide/messages";
 	import { closeSearchModal } from "@/lib/ui/modal.svelte.js";
@@ -21,13 +21,15 @@
 	import MainSearchResults from "@/components/ui/search/MainSearchResults.svelte";
 	import { Command } from "bits-ui";
 
-	let { searchOptions }: { searchOptions: SearchOptions } = $props();
-
-	let input: HTMLInputElement | undefined = $state();
-
-	onMount(() => {
-		input?.focus();
-	});
+	let {
+		searchOptions,
+		placeholder = m.search_placeholder(),
+		input = $bindable(null)
+	}: {
+		searchOptions: SearchOptions;
+		placeholder?: string;
+		input?: HTMLInputElement | null;
+	} = $props();
 
 	let recentSearches: FuzzyResult<AnySearchEntry>[] = $derived(
 		getUserSettings().recentSearches.map((i) => {
@@ -37,8 +39,8 @@
 
 	let results = $derived(getCurrentSearchResults());
 
-	$effect(() => {
-		search(getCurrentSearchQuery(), true, searchOptions);
+	watch([getCurrentSearchQuery, () => searchOptions], ([query, options]) => {
+		search(query, true, options);
 	});
 </script>
 
@@ -58,8 +60,9 @@
 
 			<Command.Input
 				bind:value={getCurrentSearchQuery, setCurrentSearchQuery}
-				ref={input}
-				placeholder={m.search_placeholder()}
+				bind:ref={input}
+				{placeholder}
+				aria-label={placeholder}
 				autocomplete="off"
 				spellcheck="false"
 				type="search"

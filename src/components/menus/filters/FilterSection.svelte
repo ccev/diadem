@@ -16,13 +16,8 @@
 	import type { AnyFilter, FilterCategory } from "@/lib/features/filters/filters";
 	import Switch from "@/components/ui/input/Switch.svelte";
 	import { getIconPokemon } from "@/lib/services/uicons.svelte";
-	import {
-		getUserSettings,
-		updateUserSettings,
-		type UserSettings
-	} from "@/lib/services/userSettings.svelte";
-	import { updateAllMapObjects } from "@/lib/mapObjects/updateMapObject";
-	import { deleteAllFeaturesOfType } from "@/lib/map/featuresGen.svelte";
+	import { getUserSettings, type UserSettings } from "@/lib/services/userSettings.svelte";
+	import { setFilterEnabled } from "@/lib/features/filters/filterControls";
 	import type { ModalType } from "@/lib/ui/modal.svelte";
 	import { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
 
@@ -70,53 +65,6 @@
 	$effect(() => {
 		sessionExpandedState[category as string] = subcategoriesExpanded;
 	});
-
-	function onEnabledChange(_: FilterCategory, value: boolean) {
-		const filter: AnyFilter = getUserSettings().filters[category];
-		filter.enabled = value;
-
-		subCategories.forEach((subcategory) => {
-			(getUserSettings().filters[category] as unknown as Record<string, AnyFilter>)[
-				subcategory.category
-			].enabled = value;
-		});
-
-		if (
-			mapObject === MapObjectType.POKESTOP ||
-			mapObject === MapObjectType.GYM ||
-			mapObject === MapObjectType.ROUTE
-		) {
-			deleteAllFeaturesOfType(MapObjectType.ROUTE);
-		}
-
-		updateUserSettings();
-		updateAllMapObjects().then();
-	}
-
-	function onSubEnabledChange(thisCategory: FilterCategory, value: boolean) {
-		(getUserSettings().filters[category] as unknown as Record<string, AnyFilter>)[
-			thisCategory
-		].enabled = value;
-
-		if (
-			value ||
-			!Object.values(getUserSettings().filters[category]).find((subcategory) => subcategory.enabled)
-		) {
-			getUserSettings().filters[category].enabled = value;
-		}
-
-		deleteAllFeaturesOfType(mapObject);
-		if (
-			mapObject === MapObjectType.POKESTOP ||
-			mapObject === MapObjectType.GYM ||
-			mapObject === MapObjectType.ROUTE
-		) {
-			deleteAllFeaturesOfType(MapObjectType.ROUTE);
-		}
-
-		updateUserSettings();
-		updateAllMapObjects().then();
-	}
 </script>
 
 {#if hasAnyFeatureAnywhere(getUserDetails().permissions, sectionFeatures)}
@@ -128,7 +76,7 @@
 				{filterModal}
 				{mapObject}
 				majorCategory={category}
-				{onEnabledChange}
+				onEnabledChange={(_, enabled) => setFilterEnabled(mapObject, enabled)}
 				isExpandable={subCategories.length > 0}
 				collapsibleByFiltersets={subCategories.length === 0}
 				filter={getUserSettings().filters[category]}
@@ -148,7 +96,7 @@
 								subCategory={subcategory.category}
 								filterModal={subcategory.filterModal}
 								isFilterable={subcategory.filterable ?? true}
-								onEnabledChange={onSubEnabledChange}
+								onEnabledChange={(child, enabled) => setFilterEnabled(mapObject, enabled, child)}
 								filter={(
 									getUserSettings().filters[category] as unknown as Record<string, AnyFilter>
 								)[subcategory.category]}

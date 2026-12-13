@@ -339,6 +339,8 @@ customHome = false
 defaultLat = 51.516855
 defaultLon = -0.080500
 defaultZoom = 15
+centerOnIp = true
+onboarding = true
 # minZoom = 0
 # maxZoom = 20
 url = ""
@@ -353,6 +355,8 @@ msgpack = true
 - `defaultLocale`: Language of unprefixed public pages (including `/`), server-rendered link previews, and geocoding requests that omit a language. The actual UI is based on the user's preferences
 - `customHome`: When true, `/` renders custom home and map moves to `/map`
 - `defaultLat`, `defaultLon`, `defaultZoom`: The default map position for first-time users
+- `centerOnIp` (default `true`) uses Cloudflare's approximate location on first visit. Enable **Add visitor location headers** under [Managed Transforms](https://developers.cloudflare.com/rules/transform/managed-transforms/configure/) and keep `/api/user/settings` uncached. Missing coordinates fall back to the defaults.
+- `onboarding` (default `true`) shows setup to new users. Restart it from **Profile → Advanced**.
 - `minZoom`, `maxZoom`: Locking users into a map zoom range
 - `url`, `image`, `description`: SEO/OpenGraph metadata
 - `allowCrawlers`, `disallowedPaths`: Crawl settings for `robots.txt`, page metadata, and `/sitemap.xml`. When crawling is enabled, `robots.txt` advertises a sitemap of stable public pages and their language variants.

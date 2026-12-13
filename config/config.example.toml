@@ -191,6 +191,8 @@ customHome = false  # If enabled, path / will show the config/Home.svelte compon
 defaultLat = 51.516855
 defaultLon = -0.080500
 defaultZoom = 15
+centerOnIp = true  # Use Cloudflare visitor location headers when available
+onboarding = true
 
 # Min/Max zoom for users, leave commented out to disable
 #minZoom = 0

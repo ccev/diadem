@@ -3,11 +3,7 @@ import { redirect } from "@sveltejs/kit";
 import { setConfig } from "@/lib/services/config/config";
 import { getMapPath } from "@/lib/utils/getMapPath";
 import { getInstanceUrl, isNative } from "@/lib/native/runtime";
-import {
-	getDefaultUserSettings,
-	setUserSettings,
-	updateUserSettings
-} from "@/lib/services/userSettings.svelte";
+import { setUserSettings, updateUserSettings } from "@/lib/services/userSettings.svelte";
 import type { LayoutLoad } from "./$types";
 import type { ClientConfig } from "@/lib/services/config/configTypes";
 import { getHeaders, parseResponse } from "@/lib/utils/requests";
@@ -39,18 +35,14 @@ export const load: LayoutLoad = async ({ fetch, url, route, untrack }) => {
 	setConfig(config);
 
 	try {
-		const rawUserSettings = window.localStorage?.getItem("userSettings");
-		const savedSettings: unknown = rawUserSettings ? JSON.parse(rawUserSettings) : null;
-		setUserSettings(
-			savedSettings && typeof savedSettings === "object" && !Array.isArray(savedSettings)
-				? savedSettings
-				: getDefaultUserSettings()
-		);
+		const raw = window.localStorage?.getItem("userSettings");
+		const saved: unknown = raw ? JSON.parse(raw) : null;
+		if (saved && typeof saved === "object" && !Array.isArray(saved)) setUserSettings(saved);
+		else setUserSettings();
 	} catch {
-		// A corrupt saved value must not prevent the map from starting.
-		setUserSettings(getDefaultUserSettings());
+		// Storage may be unavailable or corrupt. Start with the instance defaults.
+		setUserSettings();
 	}
-
 	updateUserSettings();
 
 	// Redirect the initial native landing page without tracking later navigation.

@@ -1015,5 +1015,16 @@
 	"pokemon_picker_show_more": "Show more",
 	"native_auth_return": "Return to Diadem",
 	"native_auth_complete": "Successfully signed in",
-	"native_auth_failed": "Sign-in failed, please try again"
+	"native_auth_failed": "Sign-in failed, please try again",
+	"onboarding_what_to_see": "Welcome! What would you like to see?",
+	"onboarding_position": "Next, let's get you positioned",
+	"use_my_location": "Use my location",
+	"search_for_a_place": "Search for a place",
+	"onboarding_skip": "Skip setup",
+	"continue": "Continue",
+	"back": "Back",
+	"go_to_map": "Go to map",
+	"onboarding_filter_hint": "Here, you can fine-tune what to see",
+	"onboarding_restart": "Restart setup",
+	"or": "or"
 }

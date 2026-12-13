@@ -37,6 +37,8 @@ type General = {
 	defaultLat?: number;
 	defaultLon?: number;
 	defaultZoom?: number;
+	centerOnIp?: boolean;
+	onboarding?: boolean;
 	minZoom?: number;
 	maxZoom?: number;
 	url?: string;

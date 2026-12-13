@@ -1,6 +1,9 @@
 <script lang="ts">
 	import { getUserSettings } from "@/lib/services/userSettings.svelte.js";
-	import { Code, Wrench } from "@lucide/svelte";
+	import { RotateCcw, Wrench } from "@lucide/svelte";
+	import Button from "@/components/ui/input/Button.svelte";
+	import { getConfig } from "@/lib/services/config/config";
+	import { closeMenu } from "@/lib/ui/menus.svelte";
 	import MenuCard from "@/components/menus/MenuCard.svelte";
 	import Toggle from "@/components/ui/input/Toggle.svelte";
 	import NumberInput from "@/components/ui/input/NumberInput.svelte";
@@ -54,4 +57,17 @@
 		min="0"
 		step="10"
 	/>
+	{#if getConfig().general.onboarding !== false}
+		<Button
+			variant="outline"
+			class="my-2 w-full"
+			onclick={() => {
+				closeMenu();
+				onSettingsChange("onboardingCompleted", false);
+			}}
+		>
+			<RotateCcw class="size-4" />
+			{m.onboarding_restart()}
+		</Button>
+	{/if}
 </MenuCard>

@@ -52,6 +52,7 @@ type LegacyUserSettings = Partial<UserSettings> & {
 };
 
 export type UserSettings = {
+	onboardingCompleted: boolean;
 	mapPosition: {
 		center: {
 			lat: number;
@@ -113,10 +114,12 @@ function defaultActionState(): ActionState {
 }
 
 export function getDefaultUserSettings(): UserSettings {
-	const general = getConfig().general;
+	const { general } = getConfig();
 	const defaultMapStyle = getDefaultMapStyle();
+	const onboarding = general.onboarding !== false;
 
 	return {
+		onboardingCompleted: !onboarding,
 		mapPosition: {
 			center: {
 				lat: general.defaultLat ?? 51.516855,
@@ -146,7 +149,7 @@ export function getDefaultUserSettings(): UserSettings {
 		filters: {
 			pokemon: { category: "pokemon", ...defaultFilter() },
 			pokestop: getDefaultPokestopFilter(),
-			gym: getDefaultGymFilter(),
+			gym: getDefaultGymFilter(!onboarding),
 			station: getDefaultStationFilter(),
 			// s2cell: { category: "s2cell", ...defaultFilter() },
 			s2cell: {
@@ -193,23 +196,49 @@ export function getDefaultIconSet(type: MapObjectType) {
 
 // @ts-ignore
 let userSettings: UserSettings = $state({});
+let initialCenterPending = $state(false);
+
+export function isInitialCenterPending() {
+	return initialCenterPending;
+}
 
 export async function getUserSettingsFromServer() {
-	const response = await fetch("/api/user/settings", { headers: getHeaders() });
-	if (!response.ok) return;
-	const dbUserSettings = await parseResponse<{ error?: string; result: UserSettings }>(response);
+	const initial = initialCenterPending;
+	if (!initial && !getUserDetails().details) return;
 
-	// User has existing user settings, merge with defaults and keep the local copy in sync.
-	if (!dbUserSettings.error && Object.keys(dbUserSettings.result).length > 0) {
-		// TODO: only overwrite map position if current position is default
-		setUserSettings(dbUserSettings.result);
+	try {
+		const response = await fetch(initial ? `${SETTINGS_ENDPOINT}?initial` : SETTINGS_ENDPOINT, {
+			headers: getHeaders()
+		});
+		if (!response.ok) return;
+		const { result, initialCenter, error } = await parseResponse<{
+			result: LegacyUserSettings;
+			initialCenter?: UserSettings["mapPosition"]["center"];
+			error?: string;
+		}>(response);
+		if (error) return;
+		if (Object.keys(result).length) setUserSettings(result);
+		if (initial && initialCenter && !result.mapPosition?.center) {
+			userSettings.mapPosition.center = initialCenter;
+		}
 		persistUserSettingsLocally();
+	} catch (error) {
+		console.warn("Could not load user settings, using local settings", error);
+	} finally {
+		initialCenterPending = false;
 	}
 }
 
-export function setUserSettings(newUserSettings: LegacyUserSettings) {
+export function setUserSettings(newUserSettings?: LegacyUserSettings) {
 	const defaults = getDefaultUserSettings();
+	initialCenterPending = !newUserSettings && getConfig().general.centerOnIp !== false;
+	if (!newUserSettings) {
+		userSettings = defaults;
+		return;
+	}
 	const mergedUserSettings = deepMerge(defaults, newUserSettings);
+	// Settings saved before onboarding was introduced belong to returning users.
+	mergedUserSettings.onboardingCompleted = newUserSettings.onboardingCompleted ?? true;
 	// Native instances share local preferences, but may offer different icon sets.
 	mergedUserSettings.uiconSet ??= defaults.uiconSet;
 	for (const type in defaults.uiconSet) {

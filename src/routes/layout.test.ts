@@ -2,7 +2,6 @@ import { afterEach, beforeEach, expect, it, vi } from "vitest";
 import { load } from "./+layout";
 
 const state = vi.hoisted(() => ({
-	defaults: { themeMode: "system" },
 	setUserSettings: vi.fn(),
 	updateUserSettings: vi.fn(),
 	storage: vi.fn(),
@@ -17,7 +16,6 @@ vi.mock("@/lib/native/runtime", () => ({
 	getInstanceUrl: () => "https://map.example"
 }));
 vi.mock("@/lib/services/userSettings.svelte", () => ({
-	getDefaultUserSettings: () => state.defaults,
 	setUserSettings: state.setUserSettings,
 	updateUserSettings: state.updateUserSettings
 }));
@@ -47,7 +45,7 @@ it.each(["{broken", "null", "true", "42", '"text"', "[]", ""])(
 				url: new URL("https://localhost/")
 			} as any)
 		).resolves.toBeUndefined();
-		expect(state.setUserSettings).toHaveBeenCalledWith(state.defaults);
+		expect(state.setUserSettings).toHaveBeenCalledWith();
 		expect(state.updateUserSettings).toHaveBeenCalledOnce();
 	}
 );
@@ -55,13 +53,27 @@ it.each(["{broken", "null", "true", "42", '"text"', "[]", ""])(
 it("keeps valid saved settings", async () => {
 	const saved = { themeMode: "dark", mapPosition: { zoom: 14 } };
 	state.storage.mockReturnValue(JSON.stringify(saved));
+	const fetch = vi.fn(async () => Response.json(state.config));
 	await load({
-		fetch: async () => Response.json(state.config),
+		fetch,
 		untrack: (fn: () => unknown) => fn(),
 		route: { id: "/" },
 		url: new URL("https://localhost/")
 	} as any);
+	expect(fetch).toHaveBeenCalledWith("/api/config", expect.anything());
 	expect(state.setUserSettings).toHaveBeenCalledWith(saved);
+});
+
+it("uses the same cacheable config URL on a first visit", async () => {
+	const fetch = vi.fn(async () => Response.json(state.config));
+	await load({
+		fetch,
+		untrack: (fn: () => unknown) => fn(),
+		route: { id: "/" },
+		url: new URL("https://localhost/")
+	} as any);
+	expect(fetch).toHaveBeenCalledWith("/api/config", expect.anything());
+	expect(state.setUserSettings).toHaveBeenCalledWith();
 });
 
 it("recovers when applying a saved settings object fails", async () => {
@@ -77,7 +89,7 @@ it("recovers when applying a saved settings object fails", async () => {
 			url: new URL("https://localhost/")
 		} as any)
 	).resolves.toBeUndefined();
-	expect(state.setUserSettings).toHaveBeenLastCalledWith(state.defaults);
+	expect(state.setUserSettings).toHaveBeenLastCalledWith();
 });
 
 it("renders the native auth handoff without loading map config or user settings", async () => {
