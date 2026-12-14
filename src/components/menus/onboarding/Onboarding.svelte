@@ -47,7 +47,7 @@
 				type: MapObjectType.STATION,
 				name: m.pogo_stations(),
 				Icon: DynamaxIcon,
-				color: "bg-purple-500/10 text-purple-600 dark:text-purple-400"
+				color: "bg-fuchsia-500/10 text-fuchsia-600 dark:text-fuchsia-400"
 			}
 		] as const
 	).filter(({ type }) => hasAnyFeatureAnywhere(permissions, featureFamily[type]));
@@ -105,11 +105,7 @@
 				class="absolute inset-0 flex flex-col overflow-y-auto overscroll-contain px-4 py-3 sm:px-5 sm:py-4"
 				transition:fly={{ x: 80, duration }}
 			>
-				<div
-					class="relative shrink-0"
-					class:my-auto={isMenuSidebar()}
-					class:mt-4={!isMenuSidebar()}
-				>
+				<div class="relative mt-4 shrink-0">
 					<OnboardingPosition />
 				</div>
 			</div>

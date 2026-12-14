@@ -49,6 +49,8 @@
 		icon: CircleUserRound,
 		type: Menu.PROFILE
 	});
+
+	filterHint = true
 </script>
 
 <div
@@ -57,16 +59,15 @@
 >
 	{#if filterHint}
 		<div
-			class="absolute bottom-full left-0 mb-3 flex w-max max-w-full items-center gap-1 rounded-lg bg-primary py-2 pl-3 pr-1 text-primary-foreground shadow-lg"
+			class="absolute bottom-full left-0 mb-3 flex w-max max-w-full items-center gap-1 rounded-lg bg-primary py-2 pl-3 pr-1 text-primary-foreground"
 			out:fade={{ duration: 250 }}
 		>
 			<span
-				class="absolute -bottom-1 size-2.5 rotate-45 bg-primary"
+				class="absolute -bottom-1 size-2.5 rotate-45 bg-primary rounded-xs"
 				style:left="calc({50 / buttons.length}% - 0.3125rem)"
 			></span>
 			<span role="status">{m.onboarding_filter_hint()}</span>
 			<Button
-				variant="ghost"
 				size=""
 				class="size-8 shrink-0 rounded-full"
 				aria-label={m.close()}
@@ -90,7 +91,7 @@
 			<Button
 				variant="ghost"
 				size=""
-				class="min-w-21! flex px-2 pt-0.5 justify-center items-center flex-col text-sm bg-background hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground first:rounded-l-lg last:rounded-r-lg data-highlighted:ring-2 data-highlighted:ring-primary data-highlighted:ring-offset-2 data-highlighted:rounded-lg data-highlighted:z-10"
+				class="min-w-21! flex px-2 pt-0.5 justify-center items-center flex-col text-sm bg-background hover:bg-accent hover:text-accent-foreground active:bg-accent active:text-accent-foreground first:rounded-l-lg last:rounded-r-lg data-highlighted:ring-3 data-highlighted:ring-primary data-highlighted:rounded-lg data-highlighted:border-none data-highlighted:z-10"
 				data-highlighted={filterHint && btn.type === Menu.FILTERS ? "" : undefined}
 				onclick={() => onNavigate(btn.type)}
 				disabled={!hasLoadedFeature(

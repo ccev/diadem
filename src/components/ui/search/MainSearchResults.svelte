@@ -49,7 +49,7 @@
 	} = $props();
 </script>
 
-{#each results as result (result)}
+{#each results as result}
 	{@const entry = result.item}
 	{#if entry.type === SearchableType.POKEMON}
 		<SearchItem
