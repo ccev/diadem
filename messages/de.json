@@ -1015,5 +1015,19 @@
 	"biome_name_polar_waters": "Polare Gewässer",
 	"biome_name_polar_mountainous_waters": "Polare bergige Gewässer",
 	"biome_name_polar_hilly_waters": "Polare hügelige Gewässer",
-	"pokemon_picker_show_more": "Mehr anzeigen"
+	"pokemon_picker_show_more": "Mehr anzeigen",
+	"native_auth_return": "Zurück zu Diadem",
+	"native_auth_complete": "Erfolgreich angemeldet",
+	"native_auth_failed": "Etwas ist schiefgelaufen, bitte probiere es nochmal",
+	"onboarding_what_to_see": "Willkommen! Was möchtest du sehen?",
+	"onboarding_position": "Jetzt kannst du zu deinem Standort springen",
+	"use_my_location": "Zu meinem Standort",
+	"search_for_a_place": "Suche nach einem Ort",
+	"onboarding_skip": "Überspringen",
+	"continue": "Weiter",
+	"back": "Zurück",
+	"go_to_map": "Zur Map",
+	"onboarding_filter_hint": "Hier kannst du einstellen, was du sehen möchtest",
+	"onboarding_restart": "Setup neustarten",
+	"or": "oder"
 }

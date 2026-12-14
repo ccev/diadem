@@ -41,9 +41,11 @@
 	import { backgroundGeometryLookup } from "@/lib/services/search.svelte";
 
 	let {
-		results
+		results,
+		onLocationSelect = closeSearchModal
 	}: {
 		results: FuzzyResult<AnySearchEntry>[];
+		onLocationSelect?: (name: string) => void;
 	} = $props();
 </script>
 
@@ -64,7 +66,7 @@
 				const params = getFeatureJump(entry.feature);
 				jumpTo(params.coords, params.zoom);
 				setSearchedGeometry(entry.feature.geometry);
-				closeSearchModal();
+				onLocationSelect(entry.name);
 			}}
 		/>
 	{:else if entry.type === SearchableType.ADDRESS}
@@ -82,7 +84,7 @@
 					setSearchedLocation(params.coords);
 				}
 
-				closeSearchModal();
+				onLocationSelect(entry.name);
 			}}
 		/>
 	{:else if entry.type === SearchableType.COORDINATES}
@@ -92,7 +94,7 @@
 				const coords = new Coords(entry.lat, entry.lon);
 				jumpTo(coords, 16);
 				setSearchedLocation(coords);
-				closeSearchModal();
+				onLocationSelect(entry.name);
 			}}
 		/>
 	{:else if entry.type === SearchableType.QUEST}

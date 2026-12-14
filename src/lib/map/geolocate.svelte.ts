@@ -112,7 +112,7 @@ function getContinuousHeading(heading: number) {
 	return currentLocation.heading + delta;
 }
 
-function flyToLocation(map: maplibre.Map, location: Location) {
+function centerOnLocation(map: maplibre.Map, location: Location, animate: boolean) {
 	let zoom = map.getZoom();
 	if (zoom < minZoom - 1) {
 		zoom = minZoom;
@@ -125,15 +125,12 @@ function flyToLocation(map: maplibre.Map, location: Location) {
 			shouldUpdateCamera = true;
 		}
 	});
-	map.flyTo(
-		{
-			center: [location.lng, location.lat],
-			zoom,
-			speed: 1.6,
-			curve: 1
-		},
-		{ data: "locate" }
-	);
+	const center: [number, number] = [location.lng, location.lat];
+	if (animate) {
+		map.flyTo({ center, zoom, speed: 1.6, curve: 1 }, { data: "locate" });
+	} else {
+		map.jumpTo({ center, zoom }, { data: "locate" });
+	}
 }
 
 function handleGeolocationError(e: GeolocationPositionError) {
@@ -175,7 +172,11 @@ export async function updateGeolocationEnabled(showResult: boolean = false) {
 	return geolocationOk;
 }
 
-function handleGeolocationPosition(s: GeolocationPosition, map: maplibre.Map | undefined) {
+function handleGeolocationPosition(
+	s: GeolocationPosition,
+	map: maplibre.Map | undefined,
+	animate: boolean
+) {
 	if (!shouldUpdateLocation) return;
 
 	const hadLocation = !!currentLocation;
@@ -220,7 +221,7 @@ function handleGeolocationPosition(s: GeolocationPosition, map: maplibre.Map | u
 	if (!hadLocation) {
 		currentLocation = location;
 		if (isLocateFollowing && map) {
-			flyToLocation(map, location);
+			centerOnLocation(map, location, animate);
 		}
 		return;
 	}
@@ -232,7 +233,11 @@ function handleGeolocationPosition(s: GeolocationPosition, map: maplibre.Map | u
 	}
 }
 
-export function updateLocation(map: maplibre.Map | undefined, allowFollow: boolean) {
+export function updateLocation(
+	map: maplibre.Map | undefined,
+	allowFollow: boolean,
+	animate = true
+) {
 	if (allowFollow && watchId !== undefined) {
 		if (isLocateFollowing) {
 			resetLocate();
@@ -242,23 +247,27 @@ export function updateLocation(map: maplibre.Map | undefined, allowFollow: boole
 		isLocateFollowing = true;
 
 		if (currentLocation && map) {
-			flyToLocation(map, currentLocation);
+			centerOnLocation(map, currentLocation, animate);
 		}
 		return;
 	}
 
 	if (isNative()) {
-		void nativeLocationHandler(map, allowFollow);
+		void nativeLocationHandler(map, allowFollow, animate);
 		return;
 	}
 
-	beginLocate(map, allowFollow);
+	beginLocate(map, allowFollow, animate);
 }
 
-async function nativeLocationHandler(map: maplibre.Map | undefined, allowFollow: boolean) {
+async function nativeLocationHandler(
+	map: maplibre.Map | undefined,
+	allowFollow: boolean,
+	animate: boolean
+) {
 	// no-gms builds should use the web api
 	if (import.meta.env.VITE_NO_GMS) {
-		beginLocate(map, allowFollow);
+		beginLocate(map, allowFollow, animate);
 		return;
 	}
 	try {
@@ -269,7 +278,7 @@ async function nativeLocationHandler(map: maplibre.Map | undefined, allowFollow:
 		}
 		const granted = status.location === "granted" || status.coarseLocation === "granted";
 		if (granted) {
-			beginLocate(map, allowFollow);
+			beginLocate(map, allowFollow, animate);
 		} else {
 			geolocationEnabled = false;
 			openToast(m.locate_error_perms());
@@ -281,7 +290,7 @@ async function nativeLocationHandler(map: maplibre.Map | undefined, allowFollow:
 	}
 }
 
-function beginLocate(map: maplibre.Map | undefined, allowFollow: boolean) {
+function beginLocate(map: maplibre.Map | undefined, allowFollow: boolean, animate: boolean) {
 	if (!navigator.geolocation) {
 		geolocationEnabled = false;
 		openToast(m.locate_error_support());
@@ -294,7 +303,7 @@ function beginLocate(map: maplibre.Map | undefined, allowFollow: boolean) {
 	if (allowFollow) {
 		isLocateFollowing = true;
 		watchId = navigator.geolocation.watchPosition(
-			(s) => handleGeolocationPosition(s, map),
+			(s) => handleGeolocationPosition(s, map, animate),
 			(e) => {
 				handleGeolocationError(e);
 				resetLocate();
@@ -308,8 +317,8 @@ function beginLocate(map: maplibre.Map | undefined, allowFollow: boolean) {
 	} else {
 		navigator.geolocation.getCurrentPosition(
 			(s) => {
-				handleGeolocationPosition(s, map);
-				if (map && currentLocation) flyToLocation(map, currentLocation);
+				handleGeolocationPosition(s, map, animate);
+				if (map && currentLocation) centerOnLocation(map, currentLocation, animate);
 				shouldUpdateLocation = watchId !== undefined;
 			},
 			(e) => {

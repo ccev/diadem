@@ -78,12 +78,12 @@ export function isRaidHatched(data: GymData) {
 	return (data.raid_battle_timestamp ?? 0) < currentTimestamp();
 }
 
-export function getDefaultGymFilter(): FilterGym {
+export function getDefaultGymFilter(enabled = true): FilterGym {
 	return {
 		category: "gym",
-		...defaultFilter(true),
-		gymPlain: { category: "gymPlain", ...defaultFilter(true) },
-		raid: { category: "raid", ...defaultFilter(true) }
+		...defaultFilter(enabled),
+		gymPlain: { category: "gymPlain", ...defaultFilter(enabled) },
+		raid: { category: "raid", ...defaultFilter(enabled) }
 	};
 }
 

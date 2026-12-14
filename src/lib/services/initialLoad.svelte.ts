@@ -6,7 +6,7 @@ import { loadRemoteLocale } from "@/lib/services/ingameLocale";
 import { loadMasterFile } from "@/lib/services/masterfile";
 import { updateSupportedFeatures } from "@/lib/services/supportedFeatures";
 import { initAllIconSets } from "@/lib/services/uicons.svelte.js";
-import { getUserDetails, updateUserDetails } from "@/lib/services/user/userDetails.svelte.js";
+import { updateUserDetails } from "@/lib/services/user/userDetails.svelte.js";
 import { getUserSettingsFromServer } from "@/lib/services/userSettings.svelte.js";
 
 export enum LoadedFeature {
@@ -54,9 +54,7 @@ export async function load() {
 	const userDetails = loadingWrapper(updateUserDetails(), LoadedFeature.USER_DETAILS);
 	const serverUserSettings = (async () => {
 		await userDetails;
-		if (browser && getUserDetails().details) {
-			await getUserSettingsFromServer();
-		}
+		if (browser) await getUserSettingsFromServer();
 		loadedFeatures.push(LoadedFeature.SERVER_USER_SETTINGS);
 	})();
 

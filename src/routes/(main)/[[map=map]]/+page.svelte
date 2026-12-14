@@ -1,5 +1,11 @@
 <script lang="ts">
 	import BottomNav from "@/components/ui/BottomNav.svelte";
+	import Onboarding from "@/components/menus/onboarding/Onboarding.svelte";
+	import {
+		getUserSettings,
+		isInitialCenterPending,
+		updateUserSettings
+	} from "@/lib/services/userSettings.svelte";
 	import { getConfig } from "@/lib/services/config/config";
 	import { getCurrentSelectedData } from "@/lib/mapObjects/currentSelectedState.svelte.js";
 	import WeatherOverview from "@/components/map/WeatherOverview.svelte";
@@ -9,7 +15,11 @@
 	import Fabs from "@/components/ui/fab/Fabs.svelte";
 	import PopupContainer from "@/components/ui/popups/PopupContainer.svelte";
 	import DesktopMenu from "@/components/menus/DesktopMenu.svelte";
-	import { hasLoadedFeature, LoadedFeature } from "@/lib/services/initialLoad.svelte.js";
+	import {
+		getIsLoading,
+		hasLoadedFeature,
+		LoadedFeature
+	} from "@/lib/services/initialLoad.svelte.js";
 	import { isMenuSidebar, isUiLeft } from "@/lib/utils/device";
 	import Home from "@/components/custom/Home.svelte";
 	import { isWebglSupported } from "@/lib/map/utils";
@@ -31,8 +41,20 @@
 	import MapMenuUi from "@/components/ui/MapMenuUi.svelte";
 	import type * as maplibre from "maplibre-gl";
 	import { watch } from "runed";
+	import { onDestroy } from "svelte";
 
 	let map: maplibre.Map | undefined = $state(undefined);
+	let filterHint = $state(false);
+	let hintTimer: ReturnType<typeof setTimeout> | undefined;
+	const onboarding = $derived(
+		getConfig().general.onboarding !== false &&
+			!getUserSettings().onboardingCompleted &&
+			!getOpenedMenu() &&
+			!getCurrentSelectedData()
+	);
+	const showControls = $derived(!isSearchViewActive() && !onboarding);
+
+	onDestroy(() => clearTimeout(hintTimer));
 
 	watch(
 		() => [getCurrentSelectedData(), isMenuSidebar()],
@@ -67,6 +89,18 @@
 	<InvasionFilterset />
 	<MaxBattleFilterset />
 
+	{#if onboarding && !getIsLoading()}
+		<Onboarding
+			onfinish={() => {
+				getUserSettings().onboardingCompleted = true;
+				updateUserSettings();
+				filterHint = true;
+				clearTimeout(hintTimer);
+				hintTimer = setTimeout(() => (filterHint = false), 15_000);
+			}}
+		/>
+	{/if}
+
 	{#if isSearchViewActive()}
 		<div
 			class="fixed z-50 top-safe-inset-top pl-safe-inset-left pr-safe-inset-right w-full pointer-events-none"
@@ -80,8 +114,8 @@
 			{#if getOpenedMenu()}
 				<DesktopMenu />
 			{/if}
-			{#if !isSearchViewActive()}
-				<BottomNav />
+			{#if showControls}
+				<BottomNav bind:filterHint />
 			{/if}
 		{/snippet}
 		{#snippet desktopRight()}
@@ -90,7 +124,7 @@
 				<DataLimitNotice />
 			</div>
 			<div class="flex">
-				{#if !isSearchViewActive()}
+				{#if showControls}
 					<Fabs {map} allowFollow={true} />
 				{/if}
 			</div>
@@ -112,17 +146,19 @@
 			</div>
 		{/snippet}
 		{#snippet mobileBottom()}
-			{#if !isSearchViewActive() && getOpenedMenu() !== Menu.SCOUT}
+			{#if showControls && getOpenedMenu() !== Menu.SCOUT}
 				<Fabs {map} allowFollow={true} />
 			{/if}
 			{#if !getOpenedMenu()}
 				<PopupContainer />
 			{/if}
-			{#if !isSearchViewActive()}
-				<BottomNav />
+			{#if showControls}
+				<BottomNav bind:filterHint />
 			{/if}
 		{/snippet}
 	</MapMenuUi>
 
-	<MapMain bind:map />
+	{#if !isInitialCenterPending()}
+		<MapMain bind:map />
+	{/if}
 {/if}
