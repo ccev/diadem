@@ -35,6 +35,10 @@ export const AVAILABLE_LANGUAGES = [
 	{
 		label: m.language_polish(),
 		value: "pl"
+	},
+	{
+		label: m.language_french(),
+		value: "fr"
 	}
 ];
 

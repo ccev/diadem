@@ -1026,5 +1026,6 @@
 	"go_to_map": "Go to map",
 	"onboarding_filter_hint": "Here, you can fine-tune what to see",
 	"onboarding_restart": "Restart setup",
-	"or": "or"
+	"or": "or",
+	"language_french": "French"
 }
