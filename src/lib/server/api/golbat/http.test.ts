@@ -43,6 +43,27 @@ afterEach(() => {
 	expect(http.golbatInFlight.count).toBe(0);
 });
 
+describe("Golbat ID lookups", () => {
+	it.each([
+		["getSinglePokemon", "pokemon", "1234567890123456789"],
+		["getGolbatGym", "gym", "ab12.16"],
+		["getGolbatPokestop", "pokestop", "ab12.12"],
+		["getGolbatStation", "station", "mp_ABC-123"]
+	] as const)("%s sends only a single plain ID", async (lookup, type, id) => {
+		for (const invalid of ["", ".", "..", "../other", "a\\b", "a%2fb", "a?b", "a#b", "a\nb"]) {
+			await expect(http[lookup](invalid)).resolves.toBeUndefined();
+		}
+		expect(mockFetch).not.toHaveBeenCalled();
+
+		mockFetch.mockResolvedValueOnce(Response.json({ id }));
+		await expect(http[lookup](id)).resolves.toEqual({ id });
+		expect(mockFetch).toHaveBeenCalledExactlyOnceWith(
+			new URL(`http://golbat.test/api/${type}/id/${id}`),
+			expect.objectContaining({ method: "GET", redirect: "error" })
+		);
+	});
+});
+
 describe("Golbat updated_after discovery", () => {
 	it("defaults to unsupported and caches an explicit true from status", async () => {
 		expect(http.getUpdatedAfter(100)).toBeUndefined();

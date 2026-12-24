@@ -1,4 +1,5 @@
 import { type QueryableMapData, MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+import sharp from "@/lib/server/sharp";
 import { resize } from "@/lib/services/assets";
 import { getConfig } from "@/lib/services/config/config";
 import { getServerConfig } from "@/lib/services/config/config.server";
@@ -8,7 +9,6 @@ import { getDefaultIconSet } from "@/lib/services/userSettings.svelte";
 import type { NestData } from "@/lib/types/mapObjectData/nest";
 import type { Coords } from "@/lib/utils/coordinates";
 import { getLogger } from "@/lib/utils/logger";
-import sharp from "sharp";
 
 const log = getLogger("thumbnail");
 
@@ -151,5 +151,6 @@ export async function fetchStaticMapBase64(
 }
 
 export async function imageUrlToBase64(thisFetch: typeof fetch, url: string) {
+	if (!url?.trim()) return null;
 	return await fetchWrapper(thisFetch(url + "?format=png"), true);
 }

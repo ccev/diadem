@@ -58,6 +58,7 @@ async function callGolbat<T>(
 		for (let attempt = 0; attempt < 2; attempt++) {
 			const response = await thisFetch(url, {
 				method,
+				redirect: "error",
 				body: JSON.stringify(body),
 				headers,
 				signal
@@ -111,8 +112,22 @@ async function callGolbat<T>(
 	}
 }
 
+export function isValidGolbatId(id: string) {
+	// Fort IDs can have a dotted suffix, but the ID must be a single URL segment.
+	return /^[a-z0-9_-]+(?:\.[a-z0-9_-]+)*$/i.test(id);
+}
+
+async function getById<T>(
+	type: "pokemon" | "gym" | "pokestop" | "station",
+	id: string,
+	thisFetch: typeof fetch
+) {
+	if (!isValidGolbatId(id)) return undefined;
+	return callGolbat<T>(`api/${type}/id/${id}`, "GET", undefined, thisFetch);
+}
+
 export function getSinglePokemon(id: string, thisFetch: typeof fetch = fetch) {
-	return callGolbat<PokemonData>("api/pokemon/id/" + id, "GET", undefined, thisFetch);
+	return getById<PokemonData>("pokemon", id, thisFetch);
 }
 
 export function getMultiplePokemon(body: PokemonScanBody) {
@@ -152,15 +167,15 @@ export function scanForts(body: FortCombinedScanBody) {
 }
 
 export function getGolbatGym(id: string, thisFetch: typeof fetch = fetch) {
-	return callGolbat<GolbatGymResult>("api/gym/id/" + id, "GET", undefined, thisFetch);
+	return getById<GolbatGymResult>("gym", id, thisFetch);
 }
 
 export function getGolbatPokestop(id: string, thisFetch: typeof fetch = fetch) {
-	return callGolbat<GolbatPokestopResult>("api/pokestop/id/" + id, "GET", undefined, thisFetch);
+	return getById<GolbatPokestopResult>("pokestop", id, thisFetch);
 }
 
 export function getGolbatStation(id: string, thisFetch: typeof fetch = fetch) {
-	return callGolbat<GolbatStationResult>("api/station/id/" + id, "GET", undefined, thisFetch);
+	return getById<GolbatStationResult>("station", id, thisFetch);
 }
 
 export function fetchFortAvailability() {

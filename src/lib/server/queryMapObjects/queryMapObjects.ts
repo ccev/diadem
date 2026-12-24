@@ -7,6 +7,7 @@ import {
 	type MapObjectResponse
 } from "@/lib/server/queryMapObjects/MapObjectQuery";
 import { isFortApiEnabled } from "@/lib/server/api/golbat/fortAvailability";
+import { isValidGolbatId } from "@/lib/server/api/golbat/http";
 import { ApiGymQuery } from "@/lib/server/queryMapObjects/queryGymApi";
 import { ApiPokestopQuery } from "@/lib/server/queryMapObjects/queryPokestopApi";
 import { ApiStationQuery } from "@/lib/server/queryMapObjects/queryStationApi";
@@ -76,5 +77,12 @@ export async function querySingleMapObject(
 	context?: FeaturePermissionContext,
 	signal?: AbortSignal
 ) {
+	// Reject malformed links before a failed fort lookup can fall back to SQL.
+	if (
+		(type === MapObjectType.POKEMON || Object.hasOwn(fortApiRegistry, type)) &&
+		!isValidGolbatId(id)
+	) {
+		error(400, "Invalid map object ID");
+	}
 	return getQuery(type).getSingle(id, thisFetch, context, signal);
 }

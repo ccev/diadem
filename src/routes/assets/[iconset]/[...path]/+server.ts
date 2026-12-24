@@ -1,11 +1,12 @@
+import sharp from "@/lib/server/sharp";
 import { ALLOWED_FORMATS, ALLOWED_WIDTHS } from "@/lib/services/assets";
 import { getClientConfig } from "@/lib/services/config/config.server";
 import { cacheHttpHeaders } from "@/lib/utils/apiUtils.server";
 import { getLogger } from "@/lib/utils/logger";
 import { error } from "@sveltejs/kit";
-import sharp from "sharp";
 
 const log = getLogger("uicons");
+const ICON_PATH = /^(?:[a-z0-9_-]+\/)+[a-z0-9_-]+\.(?:png|webp|jpe?g|gif|avif)$/i;
 
 export async function GET({ params, fetch, url }) {
 	const start = performance.now();
@@ -30,10 +31,13 @@ export async function GET({ params, fetch, url }) {
 		error(404, "Unknown Icon Set");
 	}
 
-	const iconUrl = iconSet.url + "/" + iconPath;
+	if (!ICON_PATH.test(iconPath)) {
+		error(400, "Invalid icon path");
+	}
+	const iconUrl = iconSet.url.replace(/\/+$/, "") + "/" + iconPath;
 
 	try {
-		const res = await fetch(iconUrl, { signal: AbortSignal.timeout(30_000) });
+		const res = await fetch(iconUrl, { redirect: "error", signal: AbortSignal.timeout(30_000) });
 		if (!res.ok) {
 			error(500, "Fetching image failed");
 		}
