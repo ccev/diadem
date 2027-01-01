@@ -1,3 +1,11 @@
+[server]
+# How clients reach Diadem. Used to find the IP of logged-out users for rate limits.
+#   "none":       clients connect directly
+#   "proxy":      behind one reverse proxy, like Caddy or nginx
+#   "cloudflare": behind Cloudflare, with or without another reverse proxy in between
+# Unless this is "none", make sure Diadem can only be reached through the proxy. Otherwise, IPs can be faked.
+proxy = "none"
+
 [server.log]
 level = "info" # crit, error, warning, info, debug
 # file = "/var/log/diadem.log"

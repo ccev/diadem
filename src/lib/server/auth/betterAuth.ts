@@ -4,6 +4,7 @@ import { drizzleAdapter } from "better-auth/adapters/drizzle";
 import { parseSetCookieHeader } from "better-auth/cookies";
 import type { RequestEvent } from "@sveltejs/kit";
 
+import { CLIENT_IP_HEADER } from "@/lib/server/api/clientIp";
 import { db } from "@/lib/server/db/internal";
 import { account, session, user, verification } from "@/lib/server/db/internal/schema";
 import { generateUserId } from "@/lib/server/auth/auth";
@@ -41,6 +42,7 @@ export const auth = IS_AUTH_ENABLED
 			// bearer: accept Authorization: Bearer <session token> (native has no cookies).
 			plugins: [bearer()],
 			advanced: {
+				ipAddress: { ipAddressHeaders: [CLIENT_IP_HEADER] },
 				database: {
 					generateId: () => generateUserId()
 				}

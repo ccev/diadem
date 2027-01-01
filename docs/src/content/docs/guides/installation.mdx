@@ -73,6 +73,14 @@ This guide walks through the baseline install for a Diadem instance.
 			reverse_proxy * 127.0.0.1:3900
 		}
 		```
+
+		Then set [`proxy`](/reference/configuration#serverproxy) in your config, so rate limits can tell
+		logged-out users apart. Use `"cloudflare"` if your domain is proxied through Cloudflare.
+
+		```toml
+		[server]
+		proxy = "proxy"
+		```
 </Steps>
 
 ## Running With systemd
@@ -146,6 +154,10 @@ docker compose up -d
 ```
 
 Then edit `config/config.toml` to point to the correct DB and API hosts for your environment.
+
+If you run Diadem behind a reverse proxy, set [`server.proxy`](/reference/configuration#serverproxy) and don't expose
+Diadem's port publicly. If the proxy runs on the Docker host, change the port mapping in `docker-compose.yml` to
+`"127.0.0.1:${DIADEM_PORT:-3900}:3900"`.
 
 To update an existing Docker install:
 

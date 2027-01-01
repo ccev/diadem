@@ -1,4 +1,5 @@
 import { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+import { getClientIp } from "@/lib/server/api/clientIp";
 import { rateLimitConsume, rateLimitReward } from "@/lib/server/api/rateLimit";
 import { respond } from "@/lib/server/api/respond";
 import { hasAnyFeatureAnywhereServer } from "@/lib/server/auth/checkIfAuthed";
@@ -17,7 +18,7 @@ import type { RequestHandler } from "./$types";
 const log = getLogger("mapobject id");
 
 export const GET: RequestHandler = async ({ params, locals, fetch, getClientAddress, request }) => {
-	const rateLimitKey = locals.user?.id ?? getClientAddress();
+	const rateLimitKey = locals.user?.id ?? getClientIp({ request, getClientAddress });
 	const type = params.queryMapObject as MapObjectType;
 	const family = featureFamily[type];
 

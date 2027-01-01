@@ -1,4 +1,5 @@
 import { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
+import { getClientIp } from "@/lib/server/api/clientIp";
 import { rateLimitConsume } from "@/lib/server/api/rateLimit";
 import { respond } from "@/lib/server/api/respond";
 import { hasAnyFeatureAnywhereServer } from "@/lib/server/auth/checkIfAuthed";
@@ -19,7 +20,7 @@ export const GET: RequestHandler = async ({ params, locals, request, fetch, getC
 	const { lat, lon } = getS2CellCenter(cell);
 	if (!new FeaturePermissionContext(locals.perms, family).isAllowedAt(type, lat, lon)) error(401);
 	const [allowed, , , headers] = await rateLimitConsume(
-		locals.user?.id ?? getClientAddress(),
+		locals.user?.id ?? getClientIp({ request, getClientAddress }),
 		2,
 		type
 	);
