@@ -4,6 +4,7 @@ import {
 	type FortsRequestData,
 	type FortsResponse
 } from "@/lib/mapObjects/combinedForts";
+import { getClientIp } from "@/lib/server/api/clientIp";
 import {
 	admitType,
 	isValidBounds,
@@ -22,7 +23,7 @@ import type { RequestHandler } from "./$types";
 const log = getLogger("mapobjects");
 
 export const POST: RequestHandler = async ({ request, locals, getClientAddress }) => {
-	const rateLimitKey = locals.user?.id ?? getClientAddress();
+	const rateLimitKey = locals.user?.id ?? getClientIp({ request, getClientAddress });
 	const start = performance.now();
 
 	let data: FortsRequestData;

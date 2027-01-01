@@ -12,6 +12,32 @@ Each option is either for the server or the client. Note that all client options
 [client]
 ```
 
+## `server.proxy`
+
+```toml
+[server]
+proxy = "none"
+```
+
+Tells Diadem how clients reach it, so it can find the real IP address of logged-out users. Rate limits are based on
+that address. If this is wrong behind a proxy, all logged-out users share one rate limit.
+
+- `none` (default): Clients connect directly. Proxy headers are ignored.
+- `proxy`: Behind one reverse proxy, like Caddy or nginx. Uses the last `X-Forwarded-For` entry. Caddy sends this
+  header by default, nginx needs `proxy_set_header X-Forwarded-For $proxy_add_x_forwarded_for;`.
+- `cloudflare`: Behind Cloudflare (including Cloudflare Tunnel), with or without another reverse proxy in between.
+  Uses `CF-Connecting-IP`.
+
+:::caution
+With `proxy` or `cloudflare`, Diadem must only be reachable through the proxy. Otherwise, clients can fake their IP.
+Bind Diadem to `127.0.0.1` or firewall its port. With `cloudflare`, also make sure that your server only accepts web
+traffic from Cloudflare.
+:::
+
+For other setups, like multiple chained proxies or a different CDN, set the `ADDRESS_HEADER` and `XFF_DEPTH`
+[environment variables](https://svelte.dev/docs/kit/adapter-node#Environment-variables-ADDRESS_HEADER-and-XFF_DEPTH).
+`ADDRESS_HEADER` takes priority over this option.
+
 ## `server.log`
 
 ```toml
@@ -262,7 +288,7 @@ heavyFilterMultiplier = 2
 heavyFilterRatio = 0.2
 ```
 
-- `enableRateLimiting`: turn limiter on/off
+- `enableRateLimiting`: turn limiter on/off. Behind a proxy, also set [`server.proxy`](#serverproxy)
 - `nonDeltaMultiplier`: extra cost for full queries
 - `heavyFilterMultiplier`: extra cost for highly filtered full queries
 - `heavyFilterRatio`: threshold for what is considered a heavy filter query

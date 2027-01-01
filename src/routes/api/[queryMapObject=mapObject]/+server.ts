@@ -1,5 +1,6 @@
 import { MapObjectType } from "@/lib/mapObjects/mapObjectTypes";
 import type { MapObjectRequestData } from "@/lib/mapObjects/updateMapObject";
+import { getClientIp } from "@/lib/server/api/clientIp";
 import { readRequestBody } from "@/lib/server/api/requestBody";
 import { rateLimitReward } from "@/lib/server/api/rateLimit";
 import {
@@ -21,7 +22,7 @@ import type { RequestHandler } from "./$types";
 const log = getLogger("mapobjects");
 
 export const POST: RequestHandler = async ({ request, locals, params, getClientAddress }) => {
-	const rateLimitKey = locals.user?.id ?? getClientAddress();
+	const rateLimitKey = locals.user?.id ?? getClientIp({ request, getClientAddress });
 	const type = params.queryMapObject as MapObjectType;
 
 	const start = performance.now();

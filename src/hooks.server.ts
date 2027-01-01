@@ -1,5 +1,6 @@
 import type { Handle, ServerInit } from "@sveltejs/kit";
 
+import { CLIENT_IP_HEADER, getClientIp } from "@/lib/server/api/clientIp";
 import { getUserByDiscordId } from "@/lib/server/auth/auth";
 import {
 	AUTH_BASE_PATH,
@@ -100,6 +101,7 @@ const handleAuth: Handle = async ({ event, resolve }) => {
 	}
 
 	if (auth && event.url.pathname.startsWith(`${AUTH_BASE_PATH}/`)) {
+		event.request.headers.set(CLIENT_IP_HEADER, getClientIp(event));
 		return auth.handler(event.request);
 	}
 

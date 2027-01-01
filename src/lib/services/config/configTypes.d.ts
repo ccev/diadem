@@ -145,6 +145,7 @@ export type ClientConfig = {
 };
 
 export type ServerConfig = {
+	proxy?: "none" | "proxy" | "cloudflare";
 	encounterIdObfuscation?: {
 		enabled?: boolean;
 		secret?: string;
